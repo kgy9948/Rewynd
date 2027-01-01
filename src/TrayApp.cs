@@ -81,6 +81,7 @@ namespace ReplayLite
             T.Cur = Theme.Get(ActiveTheme);
             T.UiScale = T.ScaleOf(Settings.UiScalePercent);
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPrefs;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplay; Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower; Microsoft.Win32.SystemEvents.SessionSwitch += OnSession;
             Probe = Encoders.Parse(Settings.ProbeResult);
 
             var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new TMenuRenderer() };
@@ -475,6 +476,9 @@ namespace ReplayLite
         }
 
         /// <summary>Windows 밝은/어두운 모드가 바뀌면 (따라가기 켜져 있을 때) 창을 다시 그림</summary>
+        void OnDisplay(object o, EventArgs e) => Engine.Poke("display");
+        void OnPower(object o, Microsoft.Win32.PowerModeChangedEventArgs e) { if (e.Mode == Microsoft.Win32.PowerModes.Resume) Engine.Poke("resume"); }
+        void OnSession(object o, Microsoft.Win32.SessionSwitchEventArgs e) => Engine.Poke(e.Reason.ToString());
         void OnSystemPrefs(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
         {
             if (e.Category != Microsoft.Win32.UserPreferenceCategory.General || !Settings.ThemeFollowSystem) return;
@@ -550,6 +554,7 @@ namespace ReplayLite
             if (_exiting) return r;
             if (r.Kept != null && r.Kept.Count > 0) KeepFailed(r);
             if (r.Ok) Saved(r, tag, NextNote, NextColor);
+            else if (r.Early) { if (Settings.Overlay) ShowOverlay("방금 저장했습니다", "그 뒤 장면은 다음 저장에 들어갑니다"); else if (Settings.NotifyOnSave) Notify("방금 저장했습니다", "그 뒤 장면은 다음 저장에 들어갑니다", ToolTipIcon.Info); }
             else
             {
                 if (Settings.SoundOnSave) SystemSounds.Hand.Play();
@@ -575,7 +580,7 @@ namespace ReplayLite
             if (!string.IsNullOrEmpty(note) || color > 0) { ClipNotes.Set(r.Path, note, color); foreach (var x in r.More) ClipNotes.Set(x.Path, note, color); }
             if (Settings.SoundOnSave) SystemSounds.Asterisk.Play();
             string title = (tag != null ? "자동 클립 · " + TagName(tag) : "리플레이 저장됨") + $" · {r.Seconds:0}초";
-            if (Settings.Overlay) ShowOverlay(title, Path.GetFileName(r.Path) + (r.More.Count > 0 ? " +" + r.More.Count : ""), true);
+            if (Settings.Overlay) ShowOverlay(title, r.Short ?? Path.GetFileName(r.Path) + (r.More.Count > 0 ? " +" + r.More.Count : ""), r.Short == null);
             if (r.Warn || !Settings.Overlay && Settings.NotifyOnSave) Notify(title, Path.GetFileName(r.Path) + (string.IsNullOrEmpty(r.Message) ? "" : "\n" + r.Message), r.Warn ? ToolTipIcon.Warning : ToolTipIcon.Info);
             Log.Write($"저장: {r.Path} ({r.Seconds:0.0}s){(tag != null ? " [" + tag + "]" : "")}");
             foreach (var x in r.More) { Log.Write($"저장(나뉜 파일): {x.Path} ({x.Seconds:0.0}s)"); x.Tag = tag; ClipSaved?.Invoke(x); Storage.Remember(x.Path); }
@@ -668,7 +673,7 @@ namespace ReplayLite
         /// <summary>끄기 직전: 눌렀지만 아직 뒤 장면을 기다리던 저장(저장 지연 · 자동 클립)을 지금까지로 저장한다</summary>
         void SavePending()
         {
-            void One(int sec, string tag) { try { var t = Engine.SaveAsync(Settings, sec, tag); t.ContinueWith(x => { if (x.Result.Ok) Storage.Remember(x.Result.Path); }); } catch (Exception ex) { Log.Write("끄기 전 저장 실패: " + ex.Message); } }
+            void One(int sec, string tag) { try { var t = Engine.SaveAsync(Settings, sec, tag, true); t.ContinueWith(x => { if (x.Result.Ok) Storage.Remember(x.Result.Path); }); } catch (Exception ex) { Log.Write("끄기 전 저장 실패: " + ex.Message); } }
             if (_delayPending) { _delayPending = false; _delayTimer?.Stop(); One(_delayLen, null); }
             var (n, name) = Events != null ? Events.TakePending() : (0, null); if (n > 0) One(n, name);
         }

@@ -3718,3 +3718,9 @@ FFmpeg 가 없습니다 (일반 › FFmpeg 에서 받으세요)	FFmpeg is missin
 녹화 중 쓰기 오류: {0}	Write error while recording: {0}
 500MB 이하로 맞춤 (니트로 업로드 한도) · 원본 해상도. 다 되면 클립보드에 넣어 두므로 채팅창에 붙여넣기(Ctrl+V)	Fits under 500 MB (Nitro upload limit) · original resolution. When done it is on your clipboard: paste it into the chat (Ctrl+V)
 전송 후 삭제: {0}초 뒤 이 파일을 휴지통으로 옮깁니다.	Delete after sending: this file goes to the recycle bin in {0} seconds.
+방금 저장했습니다. 그 뒤 장면은 다음 저장에 들어갑니다	Just saved. What comes after it goes into the next clip
+방금 저장했습니다	Just saved
+그 뒤 장면은 다음 저장에 들어갑니다	What comes after it goes into the next clip
+마지막 저장 뒤로 {0}초만 모여 있었습니다	Only {0} s had been recorded since the last save
+버퍼 메모리 한도 때문에 {0}초까지만 담깁니다	The buffer memory limit only leaves room for {0} s
+녹화가 시작된 지 얼마 안 되어 {0}초만 모여 있었습니다	Recording had only just started, so there were only {0} s

@@ -42,6 +42,11 @@ namespace ReplayLite
             public long Bytes;
             /// <summary>여기까지는 화면이 온전함: 그 뒤는 아직 다 안 들어온 프레임 (큰 프레임은 여러 번에 나뉘어 들어온다)</summary>
             public long Whole; public long WholeMs;
+            /// <summary>화면이 오지 않는 동안의 소리만 담은 조각이면, 마지막 화면이 들어 있는 앞 조각 (그 화면이 그대로 멈춰 있는 것)</summary>
+            public Chunk Still;
+            public bool HasVideo; public long VideoMs; public int Frames;
+            /// <summary>마지막으로 들어온 화면이 시각으로도 마지막인지 (B 프레임이면 아닐 수 있음)</summary>
+            public bool InOrder;
         }
 
         public sealed class Snapshot
@@ -54,6 +59,10 @@ namespace ReplayLite
             public string Format = "", Target = "", Encoder = "";
             /// <summary>마지막 화면이 실제로 언제였는지</summary>
             public DateTime EndUtc;
+            /// <summary>끝의 몇 초 동안 새 화면이 없었는지 (마지막 화면을 그만큼 늘려 보여 준다)</summary>
+            public double StillEnd, Stretch;
+            /// <summary>담긴 화면 수 (기록용)</summary>
+            public int Frames;
 
             /// <summary>소리가 한 번이라도 들어 있는지 (켠 직후 아주 짧은 저장에는 없을 수 있고, 그대로 옮기면 소리 정보를 몰라 mp4 만들기가 실패한다)</summary>
             public bool HasSound => Reel.HasSound(Data);
@@ -75,6 +84,22 @@ namespace ReplayLite
         Session _session;
         Chunk _current;
         long _totalBytes;
+        long _videoMs = long.MinValue, _sessionMs, _memCutMs = long.MinValue, _frames, _videoPts = -1, _videoMax = -1, _dataMs;
+        /// <summary>화면이 이만큼(ms) 안 오면 멈춘 것으로 보고 소리만 따로 담는다 / 그 조각의 길이</summary>
+        const int HoleMs = 1000, TailMs = 2000;
+
+        /// <summary>마지막 화면이 들어온 지 몇 ms (아직 하나도 없으면 세션이 시작된 지), 이 세션에 들어온 화면 수</summary>
+        public long SinceVideo(out long frames) { lock (_lock) { frames = _frames; return _clock() - Math.Max(_videoMs, _sessionMs); } }
+        /// <summary>무엇이든 마지막으로 들어온 지 몇 ms</summary>
+        public long SinceData { get { lock (_lock) return _clock() - Math.Max(_dataMs, _sessionMs); } }
+        /// <summary>마지막 저장('저장 후 새로 시작')이 있은 지 몇 초. 그런 저장이 없으면 음수</summary>
+        public double SinceCut { get { lock (_lock) return !_cutMode || _cutMs == long.MinValue ? -1 : Math.Max(0, (NowLocked() - _cutMs) / 1000.0); } }
+        /// <summary>FFmpeg 를 새로 시작할 때마다 늘어나는 번호</summary>
+        public int SessionId { get { lock (_lock) return _sessionCounter; } }
+        /// <summary>지금 영상이 들어오는 중인지</summary>
+        public bool Live { get { lock (_lock) return _current != null; } }
+        /// <summary>메모리 한도 때문에 설정한 길이만큼 담지 못하고 있는지</summary>
+        public bool MemoryFull { get { lock (_lock) return _memCutMs != long.MinValue && _clock() - _memCutMs < 10000; } }
 
         /// <summary>보관할 리플레이 길이(초)</summary>
         public int WindowSeconds { get; set; } = 30;
@@ -113,7 +138,8 @@ namespace ReplayLite
         long NowLocked()
         {
             long now = _clock();
-            return _chunks.Count > 0 && _current == null ? Math.Min(now, _chunks.Last.Value.EndMs) : now;
+            // 소리까지 3초 넘게 안 들어오면 끊긴 것과 같다: 시계만 흘러 담아 둔 장면이 저장에서 빠지지 않게
+            return _chunks.Count > 0 && (_current == null || now - _dataMs > 3000) ? Math.Min(now, _chunks.Last.Value.EndMs) : now;
         }
 
         /// <summary>새 FFmpeg 프로세스가 시작될 때 호출 (타임스탬프 체계가 바뀌므로 세션을 분리)</summary>
@@ -123,7 +149,7 @@ namespace ReplayLite
             {
                 RecCloseLocked();   // 녹화 중이면 새 조각으로 (타임스탬프 체계가 바뀜)
                 _session = new Session { Id = ++_sessionCounter, Format = format ?? "", Target = target ?? "", Encoder = encoder ?? "" };
-                _current = null;
+                _current = null; _videoMs = long.MinValue; _videoPts = _videoMax = -1; _sessionMs = _clock(); _frames = 0;
                 _carryLen = 0;
             }
         }
@@ -165,7 +191,7 @@ namespace ReplayLite
             lock (_lock)
             {
                 if (_session == null) return;
-                long now = _clock();
+                long now = _clock(); _dataMs = now;
 
                 if (_carryLen > 0)
                 {
@@ -219,14 +245,26 @@ namespace ReplayLite
             }
 
             bool key = pusi && pid == s.VideoPid && (afc & 2) != 0 && p[o + 4] > 0 && (p[o + 5] & 0x40) != 0;
-            if (pusi && pid == s.VideoPid && _current != null) { _current.Whole = _current.Bytes; _current.WholeMs = now; }   // 새 프레임의 첫 패킷 = 앞 프레임까지는 다 들어왔다
-            if (key)
+            bool pic = pusi && pid == s.VideoPid;
+            // 화면이 바뀌지 않거나(정지 화면) 캡처가 멎으면 소리만 들어온다. 예전에는 새 프레임이 와야 앞 프레임을 온전하다고 보아,
+            // 몇 분이 지나도 마지막 프레임 앞까지(1~2초)만 저장됐다 → 소리 묶음이 시작되는 곳도 온전한 곳으로 보고, 2초마다 새 조각으로 나눈다
+            bool hole = !pic && pusi && _current != null && now - _videoMs >= HoleMs && IsSound(p, o);
+            if ((pic || hole) && _current != null) { _current.Whole = _current.Bytes; _current.WholeMs = now; }   // 새 묶음의 첫 패킷 = 앞 프레임까지는 다 들어왔다
+            // 멈춘 동안의 소리는 한꺼번에 몰려올 수 있으므로(FFmpeg 가 화면을 기다리며 붙들고 있었을 때) 받은 때가 아니라 소리에 적힌 시각으로 자리를 정한다
+            long real = now; int ts = pic || hole ? Reel.Stamp(p, o) : -1;
+            if (hole && ts > 0 && _videoPts >= 0) { long t = _videoMs + Reel.Wrap(Reel.Time(p, ts) - _videoMax) / 90; now = Math.Max(_current.HasVideo ? _current.VideoMs : _current.StartMs, Math.Min(now, t)); _holeMs = now; }
+            else if (_current != null && _current.Still != null && !_current.HasVideo) now = Math.Min(now, _holeMs);
+            if (hole) _current.WholeMs = now;
+            if (pic) { now = real; _videoMs = now; _frames++; if (ts > 0) { long t = Reel.Time(p, ts); _videoOrder = _videoMax < 0 || Reel.Wrap(t - _videoMax) >= 0; if (_videoOrder) _videoMax = t; _videoPts = t; } }
+            bool tail = hole && (_current.HasVideo || now - _current.StartMs >= TailMs);
+            if (key || tail)
             {
-                _current = new Chunk { Session = s, StartMs = now, EndMs = now, WholeMs = now };
+                _current = new Chunk { Session = s, StartMs = now, EndMs = now, WholeMs = now, Still = key ? null : _current.HasVideo ? _current : _current.Still };
                 _chunks.AddLast(_current);
             }
+            if (pic && _current != null) { _current.HasVideo = true; _current.VideoMs = now; _current.Frames++; _current.InOrder = _videoOrder; }
 
-            if (_recOn) RecPacket(s, p, o, key, pusi && pid == s.VideoPid, now);
+            if (_recOn) RecPacket(s, p, o, key, tail, pic || hole, real);
             if (_current == null) return;     // 첫 키프레임 이전 데이터는 버림
 
             var c = _current;
@@ -293,7 +331,8 @@ namespace ReplayLite
                     if (c.Session.VideoStreamType == 0x24) _recHevc = true;
                     if (c.Session.Pat != null) _recOut.Write(c.Session.Pat, 0, PacketSize);
                     if (c.Session.Pmt != null) _recOut.Write(c.Session.Pmt, 0, PacketSize);
-                    long left = c.Whole;
+                    WriteStill(c);
+                    long left = c.Whole; if (_recMove != null && c.HasVideo) c = _recMove.Copy(c);
                     for (int i = 0; i < c.Blocks.Count; i++)
                     {
                         int len = i == c.Blocks.Count - 1 ? c.LastLen : BlockSize, w = (int)Math.Min(len, left);
@@ -316,18 +355,22 @@ namespace ReplayLite
 
         void RecCloseLocked()
         {
-            _recPend.SetLength(0);
+            _recPend.SetLength(0); _recMove = null;
             // 버퍼에 남은 것은 닫을 때 쓰인다: 이때 디스크가 가득 차면 끝부분이 빠진 것이므로 알린다
             if (_recOut != null) { try { _recOut.Dispose(); } catch (Exception ex) { _recError = _recError ?? ex.Message; } _recOut = null; long ms = Math.Max(0, _recLastMs - _recSegMs); _recMs += ms; if (_recSpans.Count > 0) _recSpans[_recSpans.Count - 1].Len = ms / 1000.0; }
             _recSession = null;
         }
 
-        void RecPacket(Session s, byte[] p, int o, bool key, bool frame, long now)
+        long _holeMs; bool _videoOrder; Shift _recMove;
+        /// <summary>소리만 담은 조각에서 파일을 시작할 때: 멈춰 있는 화면을 먼저 쓴다</summary>
+        void WriteStill(Chunk c) { var d = new List<ArraySegment<byte>>(); _recMove = AddStill(d, c); foreach (var x in d) { _recOut.Write(x.Array, x.Offset, x.Count); _recBytes += x.Count; } }
+
+        void RecPacket(Session s, byte[] p, int o, bool key, bool tail, bool frame, long now)
         {
             if (_recOut != null && _recSession != s) RecCloseLocked();
             if (_recOut == null)
             {
-                if (!key || _recOpen == null) return;            // 조각은 항상 키프레임에서 시작
+                if (!key && !tail || _recOpen == null) return;            // 조각은 항상 키프레임에서 시작 (멈춘 화면이면 그 화면부터)
                 try
                 {
                     _recOut = _recOpen();
@@ -336,6 +379,7 @@ namespace ReplayLite
                     if (s.VideoStreamType == 0x24) _recHevc = true;
                     if (s.Pat != null) _recOut.Write(s.Pat, 0, PacketSize);
                     if (s.Pmt != null) _recOut.Write(s.Pmt, 0, PacketSize);
+                    if (tail) { var first = new byte[PacketSize]; Buffer.BlockCopy(p, o, first, 0, PacketSize); _recMove = AddStill(_recStill, _current, first); foreach (var x in _recStill) { _recOut.Write(x.Array, x.Offset, x.Count); _recBytes += x.Count; } _recStill.Clear(); }
                 }
                 catch (Exception ex) { _recError = ex.Message; _recOn = false; RecCloseLocked(); return; }
             }
@@ -343,9 +387,20 @@ namespace ReplayLite
             try
             {
                 if (frame) { _recOut.Write(_recPend.GetBuffer(), 0, (int)_recPend.Length); _recBytes += _recPend.Length; _recPend.SetLength(0); _recLastMs = now; if (key) _recOut.Flush(); }
+                if (_recMove != null) { p = Copy(p, o); o = 0; _recMove.Apply(p, 0); if (_recMove.Done) _recMove = null; }
                 _recPend.Write(p, o, PacketSize);
             }
             catch (Exception ex) { _recError = ex.Message; _recOn = false; RecCloseLocked(); }
+        }
+
+        readonly List<ArraySegment<byte>> _recStill = new List<ArraySegment<byte>>();
+
+        /// <summary>소리 PES 의 첫 패킷인지 (PAT · PMT 같은 표는 아님)</summary>
+        static bool IsSound(byte[] p, int o)
+        {
+            if ((p[o + 3] & 0x10) == 0) return false;
+            int q = o + 4 + ((p[o + 3] & 0x20) != 0 ? 1 + p[o + 4] : 0);
+            return q + 19 <= o + PacketSize && p[q] == 0 && p[q + 1] == 0 && p[q + 2] == 1 && (p[q + 3] & 0xE0) == 0xC0 && (p[q + 7] & 0x80) != 0;
         }
 
         static byte[] Copy(byte[] p, int o)
@@ -413,6 +468,7 @@ namespace ReplayLite
                 bool overMem = MaxBytes > 0 && _totalBytes > MaxBytes;
                 if (!old && !overMem) break;
                 if (first == _current) break;
+                if (!old) _memCutMs = now;
                 _totalBytes -= first.Bytes;
                 _chunks.RemoveFirst();
             }
@@ -438,6 +494,18 @@ namespace ReplayLite
             }
             return r;
         }
+        List<List<KeyValuePair<Chunk, long>>> PickAllLocked(long cutoff)
+        {
+            var r = new List<List<KeyValuePair<Chunk, long>>>(); Session ses = null;
+            for (var n = _chunks.First; n != null; n = n.Next)
+            {
+                var c = n.Value; if (EndOf(n) <= cutoff || c.Session.Pat == null || c.Session.Pmt == null) continue;
+                bool open = n.Next == null || n.Next.Value.Session != c.Session; long len = open && c.Whole > 0 ? c.Whole : c.Bytes; if (len == 0) continue;
+                if (c.Session != ses) { r.Add(new List<KeyValuePair<Chunk, long>>()); ses = c.Session; }
+                r[r.Count - 1].Add(new KeyValuePair<Chunk, long>(c, len));
+            }
+            return r;
+        }
         static long EndOf(LinkedListNode<Chunk> n) => n.Next != null && n.Next.Value.Session == n.Value.Session ? n.Next.Value.StartMs : n.Value.EndMs;
 
         static byte[] HeaderOf(Session s)
@@ -452,6 +520,59 @@ namespace ReplayLite
             for (int i = 0; i < c.Blocks.Count && len > 0; i++) { int n = (int)Math.Min(len, BlockSize); to.Add(new ArraySegment<byte>(c.Blocks[i], 0, n)); len -= n; }
         }
 
+        /// <summary>멈추기 전 화면의 시각을 잘라 낸 곳 바로 앞으로 옮기는 규칙. 인코더가 쥐고 있다가 늦게 내보낸 앞 프레임에도 똑같이 쓴다 (Goal 보다 앞선 시각만)</summary>
+        sealed class Shift
+        {
+            public int Pid; public long Goal, Move, Ms;
+            /// <summary>멈춤을 지나 시각이 모두 제자리로 돌아옴</summary>
+            public bool Done;
+            /// <remarks>B 프레임을 쓰면 다시 움직인 첫 키프레임도 푸는 차례(DTS)는 멈추기 전 시각이다 → PTS 와 DTS 를 따로 본다</remarks>
+            public void Apply(byte[] b, int o)
+            {
+                if ((((b[o + 1] & 0x1F) << 8) | b[o + 2]) != Pid) return;
+                if ((b[o + 3] & 0x20) != 0 && b[o + 4] >= 7 && (b[o + 5] & 0x10) != 0)
+                {
+                    long r = (long)b[o + 6] << 25 | (long)b[o + 7] << 17 | (long)b[o + 8] << 9 | (long)b[o + 9] << 1 | (long)b[o + 10] >> 7;
+                    if (Reel.Wrap(r - Goal) < 0) { r = (r + Move) & 0x1FFFFFFFFL; b[o + 6] = (byte)(r >> 25); b[o + 7] = (byte)(r >> 17); b[o + 8] = (byte)(r >> 9); b[o + 9] = (byte)(r >> 1); b[o + 10] = (byte)((r & 1) << 7 | b[o + 10] & 0x7F); }
+                }
+                int q = Reel.Stamp(b, o); if (q <= 0) return; bool late = Late(b, q); if ((b[q - 2] & 0x40) != 0) late |= Late(b, q + 5);
+                Done = !late;
+            }
+            bool Late(byte[] b, int q)
+            {
+                long t = Reel.Time(b, q); if (Reel.Wrap(t - Goal) >= 0) return false;
+                Reel.SetTime(b, q, (t + Move) & 0x1FFFFFFFFL); return true;
+            }
+            public Chunk Copy(Chunk c)
+            {
+                var n = new Chunk { Session = c.Session, LastLen = c.LastLen, Bytes = c.Bytes, Whole = c.Whole };
+                for (int i = 0; i < c.Blocks.Count; i++) { var b = (byte[])c.Blocks[i].Clone(); for (int o = 0, e = i == c.Blocks.Count - 1 ? c.LastLen : BlockSize; o < e; o += PacketSize) Apply(b, o); n.Blocks.Add(b); }
+                return n;
+            }
+        }
+
+        /// <summary>c 가 소리만 담은 조각이면, 그때 화면에 멈춰 있던 그림을 바로 앞에 붙인다: 마지막 키프레임부터 마지막 화면까지(2초 안쪽)를 시각만 옮겨 담는다 (다시 압축하지 않음).
+        /// 돌려주는 값 = 그만큼 앞으로 늘어난 길이(ms)</summary>
+        static Shift AddStill(List<ArraySegment<byte>> to, Chunk c, byte[] first = null)
+        {
+            if (c.Still == null) return null;
+            var parts = new List<Chunk>(); for (var x = c.Still; x != null; x = x.Still) parts.Insert(0, x);
+            int vid = c.Session.VideoPid; var pk = new List<byte[]>(); long lo = long.MaxValue, hi = long.MinValue, zero = -1;
+            foreach (var x in parts)
+                for (int i = 0; i < x.Blocks.Count; i++)
+                    for (int o = 0, n = i == x.Blocks.Count - 1 ? x.LastLen : BlockSize; o < n; o += PacketSize)
+                    {
+                        var b = x.Blocks[i]; if ((((b[o + 1] & 0x1F) << 8) | b[o + 2]) != vid) continue;
+                        b = Copy(b, o); int q = Reel.Stamp(b); if (q > 0) { long t = Reel.Time(b, q); if (zero < 0) zero = t; t = Reel.Wrap(t - zero); lo = Math.Min(lo, t); hi = Math.Max(hi, t); if ((b[q - 2] & 0x40) != 0) { t = Reel.Wrap(Reel.Time(b, q + 5) - zero); lo = Math.Min(lo, t); } }
+                        pk.Add(b);
+                    }
+            if (first == null && c.Blocks.Count > 0) first = c.Blocks[0]; int at = first == null ? -1 : Reel.Stamp(first);
+            if (pk.Count == 0 || zero < 0 || at < 0) return null;
+            long goal = Reel.Time(first, at); var sh = new Shift { Pid = vid, Goal = goal, Move = Reel.Wrap(goal - 3000 - hi - zero), Ms = (hi - lo + 3000) / 90 };
+            foreach (var b in pk) { sh.Apply(b, 0); to.Add(new ArraySegment<byte>(b)); }
+            return sh;
+        }
+
         /// <summary>지금 버퍼에 있는 것(seconds &gt; 0 이면 최근 그만큼)을 조각의 줄로. 참조만 모으므로 즉시 끝나고, '저장 후 새로 시작' 의 자른 시점도 바꾸지 않는다.
         /// 도중에 다시 시작한 적이 있으면(화면 크기 · 게임이 바뀜) 하나씩 따로 (오래된 것부터)</summary>
         public List<Reel> TakeReels(int seconds = 0)
@@ -464,10 +585,14 @@ namespace ReplayLite
                 {
                     var ses = g[0].Key.Session;
                     var r = new Reel { Header = HeaderOf(ses), IsHevc = ses.VideoStreamType == 0x24, VideoPid = ses.VideoPid, Target = ses.Target, Encoder = ses.Encoder, Utc = RecMarks.UtcNow().AddMilliseconds(-(now - g[0].Key.StartMs)) };
+                    Shift sh = null;
                     foreach (var x in g)
                     {
                         var p = new Reel.Part { StartMs = x.Key.StartMs, EndMs = x.Value == x.Key.Bytes ? x.Key.EndMs : x.Key.WholeMs, Bytes = x.Value };
-                        AddTo(p.Data, x.Key, x.Value); r.Parts.Add(p);
+                        // 화면이 멈춘 동안의 소리는 앞 조각에 이어 붙인다 (조각 하나 = 키프레임 하나). 줄의 맨 앞이면 멈춰 있는 화면부터
+                        if (x.Key.Still != null && r.Parts.Count > 0) { var last = r.Parts[r.Parts.Count - 1]; AddTo(last.Data, sh != null && x.Key.HasVideo ? sh.Copy(x.Key) : x.Key, x.Value); last.EndMs = p.EndMs; last.Bytes += p.Bytes; last.Held = true; continue; }
+                        if (x.Key.Still != null) { sh = AddStill(p.Data, x.Key); long more = sh?.Ms ?? 0; p.StartMs -= more; r.Utc = r.Utc.AddMilliseconds(-more); p.Held = true; }
+                        AddTo(p.Data, sh != null && x.Key.HasVideo ? sh.Copy(x.Key) : x.Key, x.Value); r.Parts.Add(p); if (x.Key.Still == null) sh = null;
                     }
                     r.Place(); all.Add(r);
                 }
@@ -482,14 +607,16 @@ namespace ReplayLite
         /// 최근 WindowSeconds 만큼을 키프레임에서 시작하도록 잘라 반환. 데이터 복사 없이 블록 참조만 모으므로 즉시 반환된다.
         /// 그 사이에 녹화가 다시 시작된 적이 있으면(화면 크기 · 모니터 · 게임 · 설정이 바뀜) 앞부분도 잃지 않게 하나씩 따로 (오래된 것부터).
         /// </summary>
-        public List<Snapshot> TakeSnapshots(int seconds = 0, bool peek = false)
+        /// <param name="plain">0 보다 크면 확인용 두 번째 방법: 자른 시점이나 온전함을 따지지 않고 최근 이만큼(초)과 겹치는 조각을 모두 담는다</param>
+        public List<Snapshot> TakeSnapshots(int seconds = 0, bool peek = false, double plain = 0)
         {
             lock (_lock)
             {
                 var all = new List<Snapshot>(); if (_chunks.Count == 0) return all;
                 long clock = _clock(), now = NowLocked();
                 int win = seconds > 0 ? Math.Min(seconds, WindowSeconds) : WindowSeconds;
-                foreach (var g in PickLocked(now - win * 1000L, _cutMode && !peek ? _cutMs : long.MinValue))
+                if (plain > 0) peek = true;
+                foreach (var g in plain > 0 ? PickAllLocked(now - (long)(plain * 1000)) : PickLocked(now - win * 1000L, _cutMode && !peek ? _cutMs : long.MinValue))
                 {
                     var ses = g[0].Key.Session; var last = g[g.Count - 1]; long end = last.Value == last.Key.Bytes ? last.Key.EndMs : last.Key.WholeMs;
                     var snap = new Snapshot
@@ -497,7 +624,10 @@ namespace ReplayLite
                         IsHevc = ses.VideoStreamType == 0x24, Header = HeaderOf(ses), Format = ses.Format, Target = ses.Target, Encoder = ses.Encoder,
                         Seconds = Math.Max(0, (end - g[0].Key.StartMs) / 1000.0), EndUtc = RecMarks.UtcNow().AddMilliseconds(-(clock - end))
                     };
-                    foreach (var x in g) { AddTo(snap.Data, x.Key, x.Value); snap.Bytes += x.Value; }
+                    var sh = AddStill(snap.Data, g[0].Key); snap.Seconds += (sh?.Ms ?? 0) / 1000.0;
+                    foreach (var x in g) { AddTo(snap.Data, sh != null && x.Key.HasVideo ? sh.Copy(x.Key) : x.Key, x.Value); snap.Bytes += x.Value; snap.Frames += x.Key.Frames; if (x.Key.Still == null) sh = null; }
+                    long seen = g[0].Key.StartMs; bool order = g[0].Key.Still == null || g[0].Key.Still.InOrder; foreach (var x in g) if (x.Key.HasVideo) { seen = Math.Max(seen, x.Key.VideoMs); order = x.Key.InOrder; }
+                    snap.StillEnd = Math.Max(0, (end - seen) / 1000.0); snap.Stretch = order ? snap.StillEnd : 0;
                     all.Add(snap);
                     if (_cutMode && !peek) _cutMs = end;   // 다음 저장은 여기 뒤부터
                 }

@@ -35,6 +35,11 @@ namespace ReplayLite
 
         /// <summary>영상 0초의 QPC 시각(초). 아직 첫 프레임 전이면 NaN</summary>
         public double Origin { get { lock (_gate) return _origin; } }
+        /// <summary>마지막 프레임이 캡처에서 나온 시각(QPC, 초 · 없으면 NaN)과 지금까지 센 프레임. 인코더가 몇 장을 쥐고 있어도 캡처가 살아 있는지 알 수 있다</summary>
+        public double Last(out long frames) { lock (_gate) { frames = _frames; return _last; } }
+        double _last = double.NaN, _lag;
+        /// <summary>마지막 프레임이 적힌 시각보다 얼마나 늦게 나왔는지 (초 · 가장 빨랐던 때와 견줌). 시험용</summary>
+        internal double Lag { get { lock (_gate) return _lag; } }
 
         /// <summary>영상 체인 gfxcapture 바로 뒤에 붙일 필터 (앞에 쉼표 포함)</summary>
         public string Filter
@@ -116,7 +121,7 @@ namespace ReplayLite
             {
                 bool first = double.IsNaN(_origin);
                 if (first || o < _origin) _origin = o;   // 받은 시각 ≥ 실제 시각 → 최솟값이 가장 정확
-                _frames++;
+                _frames++; _last = now; _lag = o - _origin;
                 if (first) Log.Write("영상 시계: 첫 프레임");
                 if (now - _lastLog > 600) { _lastLog = now; if (!first) Log.Write($"영상 시계: 프레임 {_frames} · 지연 {(o - _origin) * 1000:0}ms"); }
             }

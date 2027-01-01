@@ -178,6 +178,20 @@ namespace ReplayLite
         }
 
         /// <summary>FFmpeg gfxcapture 의 monitor_idx 와 같은 순서(EnumDisplayMonitors)로 반환</summary>
+        /// <summary>화면에서의 자리 (실제 픽셀). 없으면 크기 0</summary>
+        internal static Native.RECT MonitorRect(IntPtr mon)
+        {
+            var old = SafeSetDpi();
+            try { var mi = new Native.MONITORINFOEX { cbSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MONITORINFOEX)) }; return Native.GetMonitorInfo(mon, ref mi) ? mi.rcMonitor : new Native.RECT(); }
+            finally { try { Native.SetThreadDpiAwarenessContext(old); } catch { } }
+        }
+        internal static Native.RECT WindowRect(IntPtr h)
+        {
+            var old = SafeSetDpi();
+            try { return Native.GetWindowRect(h, out var r) ? r : new Native.RECT(); }
+            finally { try { Native.SetThreadDpiAwarenessContext(old); } catch { } }
+        }
+
         public static List<MonitorInfo> GetMonitors()
         {
             var old = SafeSetDpi();

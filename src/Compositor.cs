@@ -161,6 +161,8 @@ namespace ReplayLite
 
         /// <summary>화면(게임 창 · 모니터) 캡처가 끝남 → 대상을 다시 찾아야 함</summary>
         public event Action MainEnded;
+        /// <summary>화면 소스에서 지금까지 온 프레임 (캡처가 멎었는지 보는 데 씀)</summary>
+        public long MainFrames { get { var f = _slots.Find(x => x.Main)?.Feed; return f == null ? -1 : Interlocked.Read(ref f.Seq); } }
 
         public Compositor(string ffmpeg, string name, AppSettings s, Size size, string src, int srcW, int srcH)
         {

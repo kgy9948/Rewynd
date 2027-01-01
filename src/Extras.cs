@@ -96,7 +96,7 @@ namespace ReplayLite
                 string q = fmt == "jpg" ? "-q:v 2 " : "";
                 // TS 는 -sseof 가 안 됨 → 풀기만 하고 끝 0.3초 전 프레임 하나만 그림으로 (출력 쪽 -ss)
                 string at = Math.Max(0, snap.Seconds - 0.3).ToString("0.###", CultureInfo.InvariantCulture);
-                foreach (string seek in new[] { "-ss " + at + " -frames:v 1 ", "" })
+                foreach (string seek in snap.StillEnd > 0.2 ? new[] { "" } : new[] { "-ss " + at + " -frames:v 1 ", "" })
                 {
                     // 두 번째 시도: 처음부터 풀어 마지막 프레임까지 덮어씀
                     string a = $"-hide_banner -loglevel error -y -i \"{ts}\" -map 0:v:0 {seek}-update 1 " + q + "\"" + path + "\"";

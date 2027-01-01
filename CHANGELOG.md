@@ -1,5 +1,23 @@
 # Rewynd 변경 내역 (옛 이름 ReNow · ReplayLite)
 
+## 1.12.3 (2027-01-01) — 1초짜리 클립 · One-second clips
+- **클립이 가끔 0:01 로 저장되던 문제**를 고쳤습니다. 화면 캡처가 오류 없이 멎거나 화면이 오래 바뀌지 않으면, 소리는 계속 모이는데도 마지막 1~2초만 저장됐습니다. 이제 그동안의 소리와 멈춰 있던 화면이 설정한 길이만큼 남습니다.
+- **캡처가 멎으면 스스로 알아채고 다시 시작합니다.** 모니터를 껐다 켜거나, 케이블을 뺐다 꽂거나, 절전에서 깨어난 뒤에도 확인합니다.
+- **'저장 후 새로 시작' 방식에서 저장을 잇달아 누르면** 0.5초짜리 클립이 하나 더 생기던 것을 없앴습니다. 저장한 지 3초가 안 됐으면 새로 만들지 않고, 그 장면은 다음 저장에 넣습니다.
+- 저장한 뒤 파일의 길이를 확인합니다. 버퍼에 있던 것보다 많이 짧으면 다른 방법으로 다시 만들고, 정말 짧을 수밖에 없었으면 그 까닭을 한 줄로 알려 줍니다.
+- 화면이 바뀌지 않는 동안 소리가 빠지던 것을 줄였습니다 (모니터를 녹화할 때). 창 하나를 녹화하면서 그 창을 최소화한 동안에는 소리가 빠질 수 있습니다.
+- 화면이 10초 넘게 멈췄다 움직인 클립에서 소리와 화면이 어긋날 수 있던 것, 오래 멈췄다 움직이면 한동안 화질이 떨어지던 것을 고쳤습니다.
+- AMD · Intel 그래픽으로 녹화할 때, 화면이 천천히 바뀌면 클립이 설정한 길이보다 몇 초에서 수십 초 길어지던 것을 고쳤습니다.
+
+---
+- **Clips that were sometimes only 0:01 long** are fixed. When the screen capture stopped without an error, or the screen did not change for a long time, sound kept coming in but only the last 1 or 2 seconds were saved. Now the sound and the still picture are kept for the whole length you set.
+- **Rewynd notices when the capture has stopped and restarts it.** It also checks after a monitor is switched off and on or unplugged, and after the PC wakes up.
+- **With "start fresh after saving", pressing save twice in a row** no longer creates an extra half-second clip. Within 3 seconds of a save no new clip is made, and that part goes into the next one.
+- After saving, the length of the file is checked. If it is much shorter than what the buffer held, it is made again in another way. If it could not have been longer, Rewynd tells you why in one line.
+- Less sound is lost while the screen does not change (when recording a monitor). When you record a single window, sound can still be missing while that window is minimised.
+- Fixed sound and picture drifting apart in clips where the screen stood still for more than 10 seconds, and the lower quality for a while after a long still.
+- With AMD and Intel graphics, clips no longer get several seconds or more longer than the length you set when the screen changes slowly.
+
 ## 1.12.2 (2026-12-26) — 저장한 장면을 잃지 않게 · No saved moment lost
 - **같은 순간에 두 번 저장하면 클립이 깨지던 문제**를 고쳤습니다. 단축키를 빨리 두 번 누르거나 자동 클립과 겹칠 때 생겼습니다.
 - **녹화 화면이나 설정이 바뀐 직후에 저장해도 그 앞 장면이 함께 남습니다.** 화면 크기가 달라졌으면 파일을 나눠 저장하고 알려 줍니다. 단축키나 테마처럼 녹화와 상관없는 설정은 적용해도 녹화를 끊지 않습니다.

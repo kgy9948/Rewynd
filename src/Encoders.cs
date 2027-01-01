@@ -173,6 +173,7 @@ namespace ReplayLite
                     if (s.Rate == RateMode.Cbr) a.Append($"-rc cbr -b:v {B(br)} -maxrate {B(br)} -bufsize {B(br * 2)} ");
                     else if (s.Rate == RateMode.Vbr) a.Append($"-rc vbr_peak -b:v {B(br)} -maxrate {B(br * 3 / 2)} -bufsize {B(br * 2)} ");
                     else a.Append($"-rc cqp -qp_i {q} -qp_p {q} ").Append(e.Codec == "h264" ? $"-qp_b {q} " : "");
+                    a.Append("-forced_idr 1 ");   // 없으면 2초마다 넣으라는 키프레임이 리플레이를 자를 수 있는 화면이 되지 않아, 화면이 천천히 바뀔 때 조각이 수십 초로 길어졌다
                     break;
 
                 case EncoderFamily.Qsv:
@@ -180,6 +181,7 @@ namespace ReplayLite
                     if (s.Rate == RateMode.Cbr) a.Append($"-b:v {B(br)} -maxrate {B(br)} -bufsize {B(br * 2)} ");
                     else if (s.Rate == RateMode.Vbr) a.Append($"-b:v {B(br)} -maxrate {B(br * 3 / 2)} -bufsize {B(br * 2)} ");
                     else a.Append($"-global_quality {q} ");
+                    a.Append("-forced_idr 1 ");
                     break;
 
                 default:
@@ -221,7 +223,8 @@ namespace ReplayLite
                  .Append(s.FullRange ? "1 " : "0 ");
 
             // 키프레임 간격 → 리플레이 시작 지점 오차 최대 keySec 초
-            a.Append($"-g {gop} -force_key_frames \"expr:gte(t,n_forced*{keySec})\" ");
+            // '지난 키프레임에서 keySec 초' 로 센다: 개수로 세면(n_forced*2) 화면이 오래 멈춰 있던 만큼 밀려, 다시 움직일 때 한동안 모든 프레임이 키프레임이 됐다
+            a.Append($"-g {gop} -force_key_frames \"expr:isnan(prev_forced_t)+gte(t,prev_forced_t+{keySec})\" ");
 
             if (s.Level == UiLevel.Expert && !string.IsNullOrWhiteSpace(s.ExtraEncoderArgs))
                 a.Append(s.ExtraEncoderArgs.Trim()).Append(' ');

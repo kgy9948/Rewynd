@@ -59,7 +59,7 @@ namespace ReplayLite
                 if (app.Engine.Buffer.TotalBytes == 0) return CmdPipe.Fail("nothing-to-save", I18n.T(app.Engine.Running ? "버퍼가 아직 채워지는 중입니다." : "리플레이 버퍼가 꺼져 있어 저장할 영상이 없습니다."));
                 var r = Wait(app.SaveFromApi(sec, null), 50);
                 if (r == null) return CmdPipe.Fail("timeout", I18n.T("클립을 저장하는 데 오래 걸리고 있습니다."));
-                return r.Ok ? CmdPipe.Ok("seconds", Math.Round(r.Seconds, 1), "message", I18n.T("클립을 저장했습니다.")) : CmdPipe.Fail("failed", I18n.T("클립을 저장하지 못했습니다. Rewynd 창에서 상태를 확인해 주세요."));
+                return r.Ok ? CmdPipe.Ok("seconds", Math.Round(r.Seconds, 1), "message", I18n.T("클립을 저장했습니다.")) : CmdPipe.Fail(r.Early ? "just-saved" : "failed", I18n.T(r.Early ? "방금 저장했습니다. 그 뒤 장면은 다음 저장에 들어갑니다" : "클립을 저장하지 못했습니다. Rewynd 창에서 상태를 확인해 주세요."));
             }
             return null;
         }

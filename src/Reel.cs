@@ -21,6 +21,8 @@ namespace ReplayLite
             public double At, Len;
             public long Bytes;
             internal long StartMs, EndMs;
+            /// <summary>화면이 바뀌지 않은 때가 들어 있음 (그동안은 마지막 화면이 멈춰 있다)</summary>
+            public bool Held;
         }
 
         public byte[] Header;
@@ -51,7 +53,25 @@ namespace ReplayLite
 
         static ArraySegment<byte> First(Part p) => p.Data.Count > 0 ? p.Data[0] : new ArraySegment<byte>(new byte[0]);
         const long Turn = 1L << 33;
-        static long Wrap(long d) { d %= Turn; return d < -Turn / 2 ? d + Turn : d > Turn / 2 ? d - Turn : d; }
+        internal static long Wrap(long d) { d %= Turn; return d < -Turn / 2 ? d + Turn : d > Turn / 2 ? d - Turn : d; }
+
+        /// <summary>188바이트 패킷에서 PES 시각(PTS)이 있는 자리 (없으면 -1)</summary>
+        internal static int Stamp(byte[] b, int o = 0)
+        {
+            if ((b[o + 1] & 0x40) == 0 || (b[o + 3] & 0x10) == 0) return -1;
+            int q = o + 4 + ((b[o + 3] & 0x20) != 0 ? 1 + b[o + 4] : 0);
+            return q + 19 > o + ReplayBuffer.PacketSize || b[q] != 0 || b[q + 1] != 0 || b[q + 2] != 1 || (b[q + 7] & 0x80) == 0 ? -1 : q + 9;
+        }
+        internal static long Time(byte[] b, int q) => ((long)(b[q] & 0x0E) << 29) | ((long)b[q + 1] << 22) | ((long)(b[q + 2] & 0xFE) << 14) | ((long)b[q + 3] << 7) | ((long)b[q + 4] >> 1);
+        internal static void SetTime(byte[] b, int q, long t) { b[q] = (byte)(b[q] & 0xF1 | (int)(t >> 29 & 0x0E)); b[q + 1] = (byte)(t >> 22); b[q + 2] = (byte)(t >> 14 & 0xFE | 1); b[q + 3] = (byte)(t >> 7); b[q + 4] = (byte)(t << 1 | 1); }
+        /// <summary>자료에 적힌 첫 시각부터 마지막 시각까지 (초). 모르면 0</summary>
+        internal static double Span(List<ArraySegment<byte>> d)
+        {
+            const int P = ReplayBuffer.PacketSize; long a = -1, z = -1;
+            for (int i = 0; i < d.Count && a < 0; i++) for (int o = d[i].Offset; o < d[i].Offset + d[i].Count && a < 0; o += P) { int q = Stamp(d[i].Array, o); if (q > 0) a = Time(d[i].Array, q); }
+            for (int i = d.Count - 1; i >= 0 && z < 0; i--) for (int o = d[i].Offset + d[i].Count - P; o >= d[i].Offset && z < 0; o -= P) { int q = Stamp(d[i].Array, o); if (q > 0) z = Time(d[i].Array, q); }
+            return a < 0 || z < 0 ? 0 : Math.Max(0, Wrap(z - a) / 90000.0);
+        }
 
         internal static bool HasSound(IEnumerable<ArraySegment<byte>> data) => Pts(data, -1, 0) >= 0;
         /// <summary>pid 의 첫 PES 시각 (90kHz). pid &lt; 0 이면 영상이 아닌 첫 소리</summary>
@@ -82,7 +102,7 @@ namespace ReplayLite
         {
             var d = Parts[a].Data; long v = Pts(d, VideoPid, 0), s = Pts(d, -1, VideoPid);
             if (v < 0 || s < 0) return 0;
-            double x = Wrap(v - s) / 90000.0; return Math.Abs(x) < 5 ? x : 0;
+            double x = Wrap(v - s) / 90000.0; return Math.Abs(x) < 12 ? x : 0;
         }
 
         /// <summary>t 초가 들어 있는 조각</summary>
@@ -99,6 +119,9 @@ namespace ReplayLite
             // 화면보다 늦게 섞인 소리까지 담기도록 하나 더 (길이는 -t 로 자른다)
             if (b + 1 < Parts.Count) b++;
         }
+
+        /// <summary>a ~ b 조각에 화면이 멈춰 있던 때가 있는지 (그때는 프레임이 없어, 그냥 자르면 첫 화면이 비거나 어긋난다)</summary>
+        public bool Held(int a, int b) { for (int i = a; i <= b; i++) if (Parts[i].Held) return true; return false; }
 
         public void WriteTo(Stream s, int a, int b)
         {
@@ -123,7 +146,7 @@ namespace ReplayLite
 
         public ReelPipe(string ff, Reel reel, int a, int b, string before, string after)
         {
-            var psi = new ProcessStartInfo(ff, "-hide_banner -nostdin -loglevel error " + before + "-f mpegts -i pipe:0 " + after + " pipe:1")
+            var psi = new ProcessStartInfo(ff, "-hide_banner -nostdin -loglevel error " + SafeSave.Gaps + before + "-f mpegts -i pipe:0 " + after + " pipe:1")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true };
             _p = Process.Start(psi);
             Native.AttachToKillJob(_p.Handle);
@@ -197,6 +220,7 @@ namespace ReplayLite
         public static byte[] Frame(string ff, Reel r, double t, int w, int h)
         {
             t = Math.Min(t, r.Seconds); int a = r.IndexAt(t); double at = Math.Max(0, t - r.Parts[a].At) - Slack;
+            if (r.Held(a, a)) using (var p = new ReelPipe(ff, r, a, a, "", $"-map 0:v:0 -an -frames:v 1 -vf \"fps=10,tpad=stop_mode=clone:stop=-1,trim=start={Inv(Math.Max(0, at))},{Fit(w, h)}\" -pix_fmt bgr24 -f rawvideo")) { var b = new byte[w * h * 3]; if (p.Fill(b)) return b; }
             foreach (double back in new[] { 0, 0.1, 0.5, 60 })      // 맨 끝을 가리키면 그 바로 앞 화면으로
                 using (var p = new ReelPipe(ff, r, a, a, "", $"-map 0:v:0 -an -ss {Inv(Math.Max(0, at - back))} -frames:v 1 -vf \"{Fit(w, h)}\" -pix_fmt bgr24 -f rawvideo"))
                 { var b = new byte[w * h * 3]; if (p.Fill(b)) return b; }
@@ -220,7 +244,7 @@ namespace ReplayLite
         {
             W = w; H = h; _size = w * h * 3; _from = from; _len = Math.Max(0.05, to - from); _fps = fps; _src = fps / speed;      // 느리게: 그만큼 더 촘촘히 풀어 같은 빠르기로 넘긴다
             r.Range(from, to, out int a, out int b); double skip = from - r.Parts[a].At, say = skip + r.Lead(a); var inv = CultureInfo.InvariantCulture; string N(double d) => d.ToString("0.####", inv);
-            _v = new ReelPipe(ff, r, a, b, "-threads 2 ", $"-map 0:v:0 -an -vf \"trim=start={N(Math.Max(0, skip - ReelScan.Slack))}:duration={N(_len)},setpts=PTS-STARTPTS,fps={N(_src)},{ReelScan.Fit(w, h)}\" -pix_fmt bgr24 -f rawvideo");
+            _v = new ReelPipe(ff, r, a, b, "-threads 2 ", $"-map 0:v:0 -an -vf \"{(r.Held(a, b) ? $"fps={N(_src)},tpad=stop_mode=clone:stop=-1," : "")}trim=start={N(Math.Max(0, skip - ReelScan.Slack))}:duration={N(_len)},setpts=PTS-STARTPTS,fps={N(_src)},{ReelScan.Fit(w, h)}\" -pix_fmt bgr24 -f rawvideo");
             if (sound && speed == 1)
                 _snd = new PcmOut(new ReelPipe(ff, r, a, b, "", $"-map 0:a:0? -vn -af \"aresample=48000:async=1:first_pts=0,{(say < 0 ? $"adelay={(int)(-say * 1000)}:all=1," : "")}atrim=start={N(Math.Max(0, say))}:duration={N(_len)},asetpts=PTS-STARTPTS\" -ac 2 -ar 48000 -f s16le"));
             new Thread(Read) { IsBackground = true, Name = "되감기 화면" }.Start();

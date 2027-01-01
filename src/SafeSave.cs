@@ -50,6 +50,12 @@ namespace ReplayLite
             catch { TryDelete(tmp); throw; }
         }
 
+        /// <summary>FFmpeg 는 MPEG-TS 에서 화면이 10초 넘게 비면 시각이 끊긴 것으로 보고 뒤를 당겨 붙여 화면과 소리가 어긋난다 → 멈춘 화면이 길어도 적힌 시각 그대로</summary>
+        internal const string Gaps = "-dts_delta_threshold 36000 ";
+
+        /// <summary>마지막 화면이 보이는 길이: 그대로 두면 화면 트랙이 소리보다 먼저 끝나 일부 플레이어에서 끝이 검게 보인다 (MPEG-TS 시각 단위 1/90000)</summary>
+        internal static string Stretch(double still) => still < 0.5 ? "" : "-bsf:v setts=duration='if(eq(NEXT_PTS\\,NOPTS)\\," + (long)(still * 90000) + "\\,DURATION)' ";
+
         public static void TryDelete(string f) { try { File.Delete(f); } catch { } }
 
         // ── 저장 중인 일 ──
@@ -111,7 +117,8 @@ namespace ReplayLite
         }
 
         /// <summary>조각들을 화질 그대로 한 파일로. 조각 형식이 모두 같아야 한다</summary>
-        public static bool Concat(string ffmpeg, IList<string> segs, string tmpDir, string path, string ext, bool hevc)
+        /// <param name="still">끝에서 화면이 멈춰 있던 길이(초): 마지막 화면을 그만큼 늘린다</param>
+        public static bool Concat(string ffmpeg, IList<string> segs, string tmpDir, string path, string ext, bool hevc, double still = 0)
         {
             string list = Path.Combine(tmpDir, "list.txt"), tmp = path + Part;
             try
@@ -125,7 +132,7 @@ namespace ReplayLite
                 }
                 File.WriteAllText(list, sb.ToString(), new UTF8Encoding(false));
                 string fmt = ext == "mkv" ? "matroska" : ext == "ts" ? "mpegts" : ext;
-                var a = new StringBuilder("-hide_banner -loglevel error -y -f concat -safe 0 -i \"").Append(list).Append("\" -map 0:v:0 -map 0:a? -c copy ");
+                var a = new StringBuilder("-hide_banner -loglevel error -y -f concat -safe 0 -i \"").Append(list).Append("\" -map 0:v:0 -map 0:a? -c copy ").Append(Stretch(still));
                 if (ext == "mp4" || ext == "mov") { a.Append("-movflags +faststart "); if (hevc) a.Append("-tag:v hvc1 "); }
                 a.Append("-avoid_negative_ts make_zero -f ").Append(fmt).Append(" \"").Append(tmp).Append('"');
                 var psi = new ProcessStartInfo(ffmpeg, a.ToString()) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };

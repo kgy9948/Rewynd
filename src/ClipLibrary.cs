@@ -238,7 +238,7 @@ namespace ReplayLite
                     if (!File.Exists(dst))
                     {
                         string tmp = dst + SafeSave.Part; bool hevc = Encoders.RunCapture(ff, $"-hide_banner -i \"{path}\"", 10000, out _).Contains("Video: hevc");
-                        Encoders.RunCapture(ff, $"-hide_banner -loglevel error -y -i \"{path}\" -map 0:v:0 -map 0:a? -c copy {(hevc ? "-tag:v hvc1 " : "")}-avoid_negative_ts make_zero -f mp4 \"{tmp}\"", 600000, out int code);
+                        Encoders.RunCapture(ff, $"-hide_banner -loglevel error -y {SafeSave.Gaps}-i \"{path}\" -map 0:v:0 -map 0:a? -c copy {(hevc ? "-tag:v hvc1 " : "")}-avoid_negative_ts make_zero -f mp4 \"{tmp}\"", 600000, out int code);
                         if (code != 0) { SafeSave.TryDelete(tmp); Log.Write(".ts 를 옮기지 못해 원본으로 엽니다"); return path; }
                         File.Move(tmp, dst);
                     }
