@@ -39,7 +39,7 @@ namespace ReplayLite
         SourceFeed(string ffmpeg, string name, string args, int w, int h, AppSettings s, string device, bool quiet = false)
         {
             W = w; H = h; _name = name; _device = device;
-            _pipe = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None, 1 << 22, 1 << 16);
+            _pipe = Work.Pipe(name, PipeDirection.In, 1, PipeOptions.None, 1 << 22, 1 << 16);
             if (device != null) { DevicePreview[device] = null; _pv = new PreviewPipe(name + "_pv", j => { if (!_stop) DevicePreview[device] = j; }); _pv.Start(); }
             args = args.Replace("{0}", @"\\.\pipe\" + name).Replace("{1}", _pv?.Path ?? "");
             if (!quiet) Log.Write("레이아웃 소스: " + args);
@@ -168,7 +168,7 @@ namespace ReplayLite
         {
             _ffmpeg = ffmpeg; _name = name; _s = s; _size = size; _fps = Math.Max(10, s.ExactFps); _src = src; _srcW = srcW; _srcH = srcH;
             _canvas = new byte[size.Width * size.Height * 3 / 2];
-            _pipe = new NamedPipeServerStream(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.None, 1 << 16, 1 << 22);
+            _pipe = Work.Pipe(name, PipeDirection.Out, 1, PipeOptions.None, 1 << 16, 1 << 22);
             foreach (var it in s.Layout.Items)
             {
                 if (it.Hidden) continue;

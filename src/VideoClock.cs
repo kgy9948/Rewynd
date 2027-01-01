@@ -66,8 +66,7 @@ namespace ReplayLite
             NamedPipeServerStream p;
             try
             {
-                p = new NamedPipeServerStream(_name, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
-                                              PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1 << 16, 1 << 16);
+                p = Work.Pipe(_name, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances, PipeOptions.Asynchronous, 1 << 16, 1 << 16);
             }
             catch (Exception ex) { Log.Write("영상 시계 파이프 실패: " + ex.Message); return; }
             lock (_gate) _waiting = p;

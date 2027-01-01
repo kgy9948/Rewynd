@@ -40,7 +40,7 @@ namespace ReplayLite
                     string fmt = s.ShotFormat == "jpg" ? "jpg" : "png";
                     string path = MakePath(s, target, now, count, fmt);
                     string ff = ReplayEngine.FindFfmpeg(s); FileNamer.Release(path);
-                    if (snap != null && snap.Bytes > 0 && ff != null && FromBuffer(ff, snap, path, fmt))
+                    if (snap != null && snap.Bytes > 0 && ff != null && FromBuffer(s, ff, snap, path, fmt))
                         return new SaveResult { Ok = true, Path = path, Target = target, Message = "녹화 화면" };
                     if (FromScreen(screen, path, fmt))
                         return new SaveResult { Ok = true, Path = path, Target = target, Message = "화면 캡처" };
@@ -62,7 +62,7 @@ namespace ReplayLite
             {
                 var snap = eng.Running ? eng.Buffer.TakeSnapshot(2, peek: true) : null;
                 string ff = ReplayEngine.FindFfmpeg(s);
-                if (snap == null || snap.Bytes == 0 || ff == null || !FromBuffer(ff, snap, tmp, "jpg")) return null;
+                if (snap == null || snap.Bytes == 0 || ff == null || !FromBuffer(s, ff, snap, tmp, "jpg")) return null;
                 using (var im = Image.FromFile(tmp)) return new Bitmap(im);
             }
             catch (Exception ex) { Log.Write("마지막 장면 실패: " + ex.Message); return null; }
@@ -85,10 +85,9 @@ namespace ReplayLite
         }
 
         /// <summary>버퍼의 마지막 2초를 임시 파일로 쓰고 끝에서 0.3초 앞 프레임 하나를 그림으로</summary>
-        static bool FromBuffer(string ffmpeg, ReplayBuffer.Snapshot snap, string path, string fmt)
+        static bool FromBuffer(AppSettings s, string ffmpeg, ReplayBuffer.Snapshot snap, string path, string fmt)
         {
-            string tmpDir = Path.Combine(Path.GetTempPath(), "Rewynd-shot");
-            Directory.CreateDirectory(tmpDir);
+            string tmpDir = Work.Dir(s, "shot", snap.Bytes);
             string ts = Path.Combine(tmpDir, Guid.NewGuid().ToString("N") + ".ts");
             try
             {

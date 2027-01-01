@@ -102,36 +102,55 @@ namespace ReplayLite
 
         public static string InstallDir => Path.Combine(Brand.UserDir(Environment.SpecialFolder.LocalApplicationData, create: false), "ffmpeg");   // 포터블이어도 사용자 폴더 (DeckNow 와 같이 씀)
 
-        public static async Task<string> DownloadAsync(IProgress<int> progress)
+        /// <summary>BtbN 이 같은 릴리스에 올리는 SHA-256 목록</summary>
+        static string SumsUrl => Url.Substring(0, Url.LastIndexOf('/') + 1) + "checksums.sha256";
+        internal static string SumOf(string list, string file)
         {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            Directory.CreateDirectory(InstallDir);
-            string zip = Path.Combine(Path.GetTempPath(), "renow_ffmpeg.zip");
+            foreach (var l in (list ?? "").Split('\n')) { var p = l.Trim().Split(new[] { ' ', '\t' }, 2, StringSplitOptions.RemoveEmptyEntries); if (p.Length == 2 && p[0].Length == 64 && p[0].All(Uri.IsHexDigit) && p[1].Trim().TrimStart('*') == file) return p[0].ToLowerInvariant(); }
+            return null;
+        }
+        internal static Func<string, string, IProgress<int>, Task> GetForTest;
+        static async Task Get(string url, string file, IProgress<int> progress)
+        {
+            if (GetForTest != null) { await GetForTest(url, file, progress); return; }
             using (var wc = new WebClient())
             {
                 wc.Headers.Add("User-Agent", "Rewynd");
                 wc.DownloadProgressChanged += (o, e) => progress?.Report(e.ProgressPercentage);
-                await wc.DownloadFileTaskAsync(new Uri(Url), zip);
+                await wc.DownloadFileTaskAsync(new Uri(url), file);
             }
-            return await Task.Run(() =>
+        }
+
+        /// <summary>받아서, 함께 올라온 확인 값과 같을 때만 ffmpeg.exe 를 꺼낸다. 있던 ffmpeg.exe 는 새것이 온전할 때만 바뀐다</summary>
+        public static async Task<string> DownloadAsync(IProgress<int> progress, string dir = null)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; dir = dir ?? InstallDir;
+            Work.Room(dir, 600L << 20); Directory.CreateDirectory(dir);
+            string work = Path.Combine(dir, "get-" + Guid.NewGuid().ToString("N").Substring(0, 12)), zip = Path.Combine(work, "ffmpeg.zip"), sums = Path.Combine(work, "sums.txt"); Directory.CreateDirectory(work);
+            try
             {
-                string exe = null;
-                using (var z = ZipFile.OpenRead(zip))
+                for (int i = 0; ; i++)   // 새 빌드가 올라오는 사이였으면 목록과 파일이 어긋날 수 있어 한 번 더
                 {
-                    foreach (var e in z.Entries.Where(x => x.FullName.Replace('\\', '/').Contains("/bin/") && x.Name.Length > 0))
-                    {
-                        string dst = Path.Combine(InstallDir, e.Name);
-                        e.ExtractToFile(dst, true);
-                        if (e.Name.Equals("ffmpeg.exe", StringComparison.OrdinalIgnoreCase)) exe = dst;
-                    }
+                    await Get(SumsUrl, sums, null); string want = SumOf(File.ReadAllText(sums), Url.Substring(Url.LastIndexOf('/') + 1));
+                    if (want == null) throw new IOException("FFmpeg 이 진짜인지 확인할 값을 받지 못했습니다. 잠시 뒤 다시 해 주세요.");
+                    await Get(Url, zip, progress); string got = await Task.Run(() => { using (var f = File.OpenRead(zip)) return UpdateCheck.Sha(f); });
+                    if (got == want) break;
+                    Log.Write("받은 FFmpeg 의 확인 값이 다름"); if (i == 1) throw new IOException("받은 FFmpeg 이 올라온 것과 달라 쓰지 않았습니다. 잠시 뒤 다시 해 주세요.");
                 }
-                try { File.Delete(zip); } catch { }
-                // ffplay/ffprobe 는 필요 없으니 삭제해서 용량 절약
-                foreach (var extra in new[] { "ffplay.exe", "ffprobe.exe" })
-                    try { File.Delete(Path.Combine(InstallDir, extra)); } catch { }
-                if (exe == null) throw new IOException("압축 파일에서 ffmpeg.exe 를 찾지 못했습니다");
-                return exe;
-            });
+                return await Task.Run(() =>
+                {
+                    string fresh = Path.Combine(work, "ffmpeg.exe"), dst = Path.Combine(dir, "ffmpeg.exe");
+                    using (var z = ZipFile.OpenRead(zip))
+                    {
+                        var e = z.Entries.FirstOrDefault(x => x.FullName.Replace('\\', '/').EndsWith("/bin/ffmpeg.exe", StringComparison.OrdinalIgnoreCase));
+                        if (e == null) throw new IOException("압축 파일에서 ffmpeg.exe 를 찾지 못했습니다");
+                        e.ExtractToFile(fresh, true);
+                    }
+                    if (File.Exists(dst)) File.Replace(fresh, dst, null, true); else File.Move(fresh, dst);
+                    return dst;
+                });
+            }
+            finally { try { Directory.Delete(work, true); } catch { } }
         }
     }
 

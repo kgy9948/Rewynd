@@ -76,7 +76,8 @@ namespace ReplayLite
             if (x.Clips.Count == 0) throw new InvalidOperationException(I18n.T("묶을 클립이 없습니다"));
             foreach (var c in x.Clips) { if (!File.Exists(c.Path)) throw new IOException(I18n.T("클립을 찾을 수 없습니다: ") + Path.GetFileName(c.Path)); if (c.Seconds <= 0) c.Seconds = ClipLibrary.ProbeDuration(s, c.Path); if (c.Seconds <= 0) throw new IOException(I18n.T("클립을 읽을 수 없습니다: ") + Path.GetFileName(c.Path)); }
             var size = SizeFor(QuickShare.ProbeSize(s, x.Clips[0].Path, out double fps0), x.Height); int fps = fps0 > 45 ? 60 : fps0 > 27 || fps0 <= 0 ? 30 : 25;
-            string tmp = Path.Combine(Path.GetTempPath(), "Rewynd-story", Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp); string dst = null;
+            long need = 0; foreach (var c in x.Clips) need += (long)(new FileInfo(c.Path).Length * Math.Min(1, x.LenOf(c) / c.Seconds) * 2) + (long)(x.LenOf(c) * 192000);   // 다듬은 것 + 하나로 이은 것
+            string tmp = Path.Combine(Work.Dir(s, "story", need), Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp); string dst = null;
             try
             {
                 double done = 0, total = x.Total; var list = new StringBuilder();

@@ -1,5 +1,23 @@
 # Rewynd 변경 내역 (옛 이름 ReNow · ReplayLite)
 
+## 1.13.1 (2027-01-02) — 더 안전하게 · Safer
+- **업데이트는 확인된 파일만 설치합니다.** 받은 파일의 SHA-256 이 릴리스에 적힌 값과 같고, Rewynd 의 릴리스에서 받은 것일 때만 설치합니다. 설치하기 바로 앞에 한 번 더 확인합니다. 앱 안에서 받는 FFmpeg 도 올린 곳의 값과 같을 때만 씁니다.
+- **윈도우가 있는 드라이브를 채우지 않습니다.** 녹화하는 동안의 조각, 이야기로 묶기, .ts 클립을 열 때의 사본 같은 큰 임시 파일을 이제 클립을 저장하는 드라이브에 둡니다. 시작하기 전에 빈 공간을 보고, 모자라면 얼마가 필요한지 알려 줍니다. 오래된 임시 파일과 미리 보기 그림은 스스로 치웁니다.
+- 디스크가 가득 차서 내보내기가 멈추면 '실패' 대신 까닭을 알려 줍니다.
+- 게임 · 다른 프로그램 · 영상 파일에서 온 이상한 자료 때문에 앱이 꺼지거나, 영상인 척하는 재생 목록이 클립으로 열리지 않게 했습니다.
+- 녹화에 쓰는 화면 · 소리 통로를 같은 Windows 사용자만 열 수 있게 했습니다. 자동 클립 신호는 이 PC 의 게임과 내 네트워크 안에서 온 것만 받습니다.
+- 게임 설정 파일과 소리 표본을 고치다가 꺼져도 앞의 파일이 온전히 남습니다.
+- 태블릿에서 클립의 끝부분만 달라고 할 때 앞부분을 보내던 것을 고쳤습니다.
+
+---
+- **Updates install only files that were checked.** A file is installed only if its SHA-256 is the one written in the release and it comes from Rewynd's own releases. It is checked once more right before installing. FFmpeg downloaded in the app is also used only if it matches the value published with it.
+- **The Windows drive is no longer filled up.** Large temporary files, such as the pieces of a running recording, stories and the copies made to open .ts clips, are now kept on the drive your clips are saved to. Free space is checked first, and if it is not enough Rewynd tells you how much is needed. Old temporary files and preview pictures are cleaned up by themselves.
+- When an export stops because the disk is full, Rewynd now says so instead of just "failed".
+- Odd data from games, other programs or video files can no longer close the app, and playlists that pretend to be videos are not opened as clips.
+- The picture and sound channels used while recording can only be opened by the same Windows user. Auto clip signals are accepted only from games on this PC and from your own network.
+- If the PC goes off while a game's settings file or your sound sample is being changed, the earlier file stays whole.
+- Fixed the tablet getting the beginning of a clip when it asked only for the end.
+
 ## 1.13.0 (2027-01-01) — 세 가지 편집 · Three ways to edit
 - **편집을 처음 누르면 어떻게 편집할지 묻습니다.** 고른 것을 기억하고, 설정 › 저장 · 단축키에서 바꿉니다. 한 번만 다르게 하려면 클립 보관함의 '편집 방법'을 누르세요.
   - **가볍게**: 지금까지의 편집 창입니다. 필요한 곳만 남기고 바로 보냅니다.

@@ -84,7 +84,7 @@ namespace ReplayLite
             }
             catch (Exception ex) { Log.Write("소리 신호를 읽지 못함: " + ex.Message); return null; }
         }
-        public static void Save(CueTemplate t) => File.WriteAllText(FilePath, MiniJson.Write(MiniJson.O("made", Math.Round((t.Made.ToUniversalTime() - RecMarks.Epoch).TotalMilliseconds), "frames", t.Frames.Select(f => (object)f.Select(v => (object)Math.Round((double)v, 1)).ToList()).ToList())), new UTF8Encoding(false));
+        public static void Save(CueTemplate t) => Work.WriteText(FilePath, MiniJson.Write(MiniJson.O("made", Math.Round((t.Made.ToUniversalTime() - RecMarks.Epoch).TotalMilliseconds), "frames", t.Frames.Select(f => (object)f.Select(v => (object)Math.Round((double)v, 1)).ToList()).ToList())), new UTF8Encoding(false));
         public static void Forget() { try { File.Delete(FilePath); } catch { } }
     }
 

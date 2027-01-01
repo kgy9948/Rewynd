@@ -331,7 +331,7 @@ namespace ReplayLite
             if (!File.Exists(f + ".renow.bak")) File.Copy(f, f + ".renow.bak");
             Directory.CreateDirectory(Path.Combine(dir, "udp"));
             File.WriteAllText(Path.Combine(dir, "udp", "renow.json"), "{\r\n  \"versions\": { \"schema\": 1, \"data\": 3 },\r\n  \"id\": \"renow\",\r\n  \"header\": { \"channels\": [ \"packet_4cc\", \"packet_uid\" ] },\r\n  \"packets\": [ { \"id\": \"session_end\", \"channels\": [ \"stage_current_time\", \"stage_result_time\", \"stage_result_time_penalty\", \"stage_result_status\" ] } ]\r\n}\r\n", new UTF8Encoding(false));
-            File.WriteAllText(f, outp, new UTF8Encoding(false));
+            Work.WriteText(f, outp, new UTF8Encoding(false));
             return f;
         }
         public static string Merge(string json, int port)

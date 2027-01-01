@@ -19,7 +19,7 @@ namespace ReplayLite.UI
         readonly TButton _install, _close;
         UpdateCheck.Release _r;
         CancellationTokenSource _cts;
-        string _file;      // 받아 둔 파일
+        UpdateCheck.Got _file;      // 받아 둔 파일
         bool _busy, _recShown;
 
         /// <summary>도우미를 띄웠음 → 부른 쪽이 ReNow 를 끝낸다</summary>
@@ -143,11 +143,11 @@ namespace ReplayLite.UI
             _cts = new CancellationTokenSource();
             try
             {
-                if (_file == null || !File.Exists(_file))
+                if (_file == null || !File.Exists(_file.File))
                 {
                     _bar.Value = 0; _bar.Visible = true;
                     Say(I18n.T("받는 중… ") + "0%");
-                    string path = await UpdateCheck.Download(_r, p => { try { BeginInvoke((Action)(() => { _bar.Value = p / 100.0; if (_busy) Say(I18n.T("받는 중… ") + p + "%"); })); } catch { } }, _cts.Token);
+                    var path = await UpdateCheck.Download(_r, p => { try { BeginInvoke((Action)(() => { _bar.Value = p / 100.0; if (_busy) Say(I18n.T("받는 중… ") + p + "%"); })); } catch { } }, _cts.Token);
                     if (IsDisposed) return;
                     _file = path;
                     _install.Text = "설치";
@@ -156,8 +156,8 @@ namespace ReplayLite.UI
                 // 받는 동안 녹화를 시작했으면 설치하지 않고 기다린다
                 if (Recording) { _busy = false; RecChanged(); return; }
                 Say(I18n.T(_app.Settings.NoRelaunch ? "설치를 시작합니다. 끝나도 Rewynd 는 켜지지 않습니다." : "설치를 시작합니다. Rewynd 가 닫혔다가 다시 열립니다."));
-                Log.Write("업데이트: v" + UpdateCheck.CurrentText + " → " + _r.Tag + (UpdateApply.Portable ? " (포터블) " : " (설치판) ") + _file);
-                UpdateApply.Start(_file, _r.Ver.ToString(3), _app.ActiveTheme, !_app.Settings.NoRelaunch);
+                Log.Write("업데이트: v" + UpdateCheck.CurrentText + " → " + _r.Tag + (UpdateApply.Portable ? " (포터블) " : " (설치판) ") + Path.GetFileName(_file.File));
+                UpdateApply.Start(_file.File, _file.Sha, _r.Ver.ToString(3), _app.ActiveTheme, !_app.Settings.NoRelaunch);
                 Installing = true;
                 Close();
             }

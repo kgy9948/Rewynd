@@ -132,7 +132,7 @@ namespace ReplayLite
             _hkRecPause.Pressed += RecordPause;
             ClipSaved += r => { if (r.Tag != "record") EventLine.Add(Settings, "save", r.Tag, r.Path, r.Seconds, r.EndUtc); else EventLine.Add(Settings, "rec", null, r.Path, r.Seconds, _recEnd); };
             Rec.StateChanged += () => _ui.Post(_ => { if (_exiting) return; UpdateTooltip(); UpdateIndicator(); StatusChanged?.Invoke(); }, null);
-            ThreadPool.QueueUserWorkItem(_ => { SafeSave.CleanParts(Settings); RescueRecordings(); });
+            ThreadPool.QueueUserWorkItem(_ => { SafeSave.CleanParts(Settings); Work.CleanOld(Settings); RescueRecordings(); });
             Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
             RegisterHotkey();
 
@@ -262,7 +262,7 @@ namespace ReplayLite
             ExitThread();
         }
 
-        static string Quote(string s) => s.Length > 0 && s.IndexOfAny(new[] { ' ', '"', '\t' }) < 0 ? s : "\"" + s.Replace("\"", "\\\"") + "\"";
+        static string Quote(string s) => NowKit.Renamed.Quote(s);
 
         /// <summary>강제 종료: 트레이에 남기지 않고 바로 끝낸다 (버퍼 · 저장 중인 작업은 기다리지 않음)</summary>
         public void ForceQuit(IWin32Window owner)

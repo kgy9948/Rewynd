@@ -123,7 +123,7 @@ namespace ReplayLite
         {
             fps = 0;
             string ff = ReplayEngine.FindFfmpeg(s);
-            if (ff == null) return Size.Empty;
+            if (ff == null || Work.IsList(path)) return Size.Empty;
             string o = Encoders.RunCapture(ff, $"-hide_banner -i \"{path}\"", 10000, out _);
             var m = Regex.Match(o, @"Stream #0:\d+.*?: Video: [^\n]*?, (\d{2,5})x(\d{2,5})");
             var f = Regex.Match(o, @"Stream #0:\d+.*?: Video: [^\n]*?, ([\d.]+) fps");

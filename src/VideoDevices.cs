@@ -50,7 +50,7 @@ namespace ReplayLite
             var a = new StringBuilder("-f dshow -rtbufsize 512M -thread_queue_size 1024 ");
             if (!string.IsNullOrEmpty(size)) a.Append("-video_size ").Append(size).Append(' ');
             if (fps > 0) a.Append("-framerate ").Append(fps).Append(' ');
-            a.Append("-i video=\"").Append((device ?? "").Replace("\"", "")).Append("\" ");
+            a.Append("-i video=\"").Append((device ?? "").Replace("\"", "").TrimEnd('\\')).Append("\" ");
             return a.ToString();
         }
 
@@ -86,7 +86,7 @@ namespace ReplayLite
         /// <summary>FFmpeg 를 띄우기 전에: 파이프를 먼저 열어 둬야 FFmpeg 가 출력 파일을 열 수 있다</summary>
         public void Start()
         {
-            try { _pipe = new NamedPipeServerStream(_name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None, 1 << 16, 1 << 16); }
+            try { _pipe = Work.Pipe(_name, PipeDirection.In, 1, PipeOptions.None, 1 << 16, 1 << 16); }
             catch (Exception ex) { Log.Write("미리 보기 파이프 실패: " + ex.Message); return; }
             new Thread(Loop) { IsBackground = true, Name = "Preview" }.Start();
         }

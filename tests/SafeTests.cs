@@ -162,7 +162,7 @@ namespace ReplayLite.Tests
             try
             {
                 string r = FindRepo(); var seen = new HashSet<string>();
-                foreach (var f in new[] { @"src\TrayApp.cs", @"src\Recorder.cs", @"src\ReplayEngine.cs", @"src\SafeSave.cs", @"src\Bin.cs", @"src\Share.cs", @"src\ClipLibrary.cs", @"src\QuickShare.cs", @"src\Extras.cs", @"src\Overlay.cs", @"src\UI\ClipEditor.cs", @"src\UI\ClipsPage.cs" })
+                foreach (var f in new[] { @"src\TrayApp.cs", @"src\Recorder.cs", @"src\Work.cs", @"src\UpdateCheck.cs", @"src\Helpers.cs", @"src\ReplayEngine.cs", @"src\SafeSave.cs", @"src\Bin.cs", @"src\Share.cs", @"src\ClipLibrary.cs", @"src\QuickShare.cs", @"src\Extras.cs", @"src\Overlay.cs", @"src\UI\ClipEditor.cs", @"src\UI\ClipsPage.cs" })
                     foreach (var line in File.ReadAllLines(Path.Combine(r, f)))
                     {
                         if (line.TrimStart().StartsWith("//") || line.Contains("Log.Write") || line.Contains("I18n.En ?") || line.Contains("Set(st") || line.Contains("Switch(") || line.Contains("백그라운드에서 녹화 대기") || line.Contains("시간 초과") || line.Contains("Dev") || line.Contains("StartsWith(")) continue;

@@ -123,6 +123,7 @@ namespace ReplayLite
             string list = Path.Combine(tmpDir, "list.txt"), tmp = path + Part;
             try
             {
+                Work.Room(path, segs.Sum(f => File.Exists(f) ? new FileInfo(f).Length : 0) + (20L << 20));   // 모자라면 드라이브를 가득 채우지 않고 조각 그대로 둔다
                 var sb = new StringBuilder();
                 for (int i = 0; i < segs.Count; i++)
                 {

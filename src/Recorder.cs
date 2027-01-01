@@ -39,19 +39,20 @@ namespace ReplayLite
 
         static string TempRoot => TempRootForTest ?? Path.Combine(Path.GetTempPath(), "ReNow-rec");   // 옛 이름 그대로: 업데이트 전에 비정상 종료로 남은 조각도 살림
         internal static string TempRootForTest;
-        /// <summary>저장 폴더 안의 조각 자리 (임시 폴더가 있는 드라이브에 자리가 적을 때)</summary>
+        /// <summary>저장 폴더 안의 조각 자리</summary>
         internal const string NearDir = ".rewynd-rec";
         static string NearRoot(AppSettings s) => Path.Combine(ReplayEngine.ClipRoot(s), NearDir);
-        static long Free(string path) { try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))).AvailableFreeSpace; } catch { return -1; } }
         /// <summary>지금 쓰고 있거나 잇고 있는 조각 폴더 (복구에서 건드리지 않음)</summary>
         static readonly HashSet<string> _live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        static string PickRoot(AppSettings s)
+        /// <summary>녹화 조각을 쓸 자리: 저장할 드라이브. 거기가 거의 찼거나 네트워크 드라이브면 윈도우 임시 폴더</summary>
+        internal static string PickRoot(AppSettings s)
         {
+            if (TempRootForTest != null) return TempRoot;
             try
             {
-                string near = NearRoot(s); long here = Free(TempRoot), there = Free(near);
-                if (here >= 20L << 30 || there <= here || new DriveInfo(Path.GetPathRoot(near)).DriveType != DriveType.Fixed) return TempRoot;
+                string near = NearRoot(s); long here = Work.Free(TempRoot), there = Work.Free(near); const long low = 2L << 30;
+                if (Work.Remote(near) ? here < 0 || here >= low || there <= here : there >= 0 && there < low && there < here) return TempRoot;
                 Directory.CreateDirectory(near); try { new DirectoryInfo(near).Attributes |= FileAttributes.Hidden; } catch { }
                 return near;
             }
@@ -63,7 +64,7 @@ namespace ReplayLite
         {
             if (Active) return;
             string sub = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + Process.GetCurrentProcess().Id;
-            string root = PickRoot(s); _dir = Path.Combine(root, sub);
+            string root = PickRoot(s); Work.Room(root, 300L << 20); _dir = Path.Combine(root, sub);
             for (int i = 2; Directory.Exists(_dir); i++) _dir = Path.Combine(root, sub.Replace("_", "-" + i + "_"));   // 같은 초에 다시 시작
             Directory.CreateDirectory(_dir); lock (_live) _live.Add(_dir);
             lock (_segments) _segments.Clear();

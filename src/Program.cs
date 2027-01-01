@@ -145,7 +145,7 @@ namespace ReplayLite
             if (args.Length >= 2 && args[0] == "--lab-reg") { Environment.Exit(LabTweaks.ElevatedMain(args[1])); return; }
             if (args.Length >= 1 && args[0] == "--labs-restore") { Environment.Exit(LabTweaks.RestoreAllCli()); return; }
             // 업데이트 도우미 (임시 폴더의 ReNow 복사본): ReNow 가 꺼지면 새 버전을 설치하고 다시 연다
-            if (args.Length >= 6 && args[0] == "--apply-update") { Environment.Exit(UpdateApply.HelperMain(args)); return; }
+            if (args.Length >= 8 && args[0] == "--apply-update") { Environment.Exit(UpdateApply.HelperMain(args)); return; }
             // 명령줄 (status · buffer · record · clip): 켜져 있는 ReNow 에게 묻고 창 없이 끝
             if (args.Length > 0 && !args[0].StartsWith("-"))
             {

@@ -716,7 +716,7 @@ namespace ReplayLite
                 for (int i = si + 1; i < end; i++) if (lines[i].Split('=')[0].Trim().Equals(kv.key, StringComparison.OrdinalIgnoreCase)) { k = i; break; }
                 if (k >= 0) lines[k] = kv.key + "=" + kv.val; else { lines.Insert(end, kv.key + "=" + kv.val); end++; }
             }
-            File.WriteAllLines(f, lines, enc);
+            Work.WriteText(f, string.Join("\r\n", lines) + "\r\n", enc);
         }
         static Encoding Detect(string f)
         {

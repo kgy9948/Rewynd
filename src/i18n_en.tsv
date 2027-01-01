@@ -3833,3 +3833,10 @@ FFmpeg 가 없습니다 (일반 › FFmpeg 에서 받으세요)	FFmpeg is missin
 편집기를 열지 못했습니다: 	The editor could not be opened: 
 모든 장면	All scenes
 화면 확대	Zoom
+
+저장할 드라이브의 빈 공간이 모자랍니다. 필요한 공간: 	There is not enough free space on the drive to save to. Space needed: 
+받은 파일이 릴리스의 것과 달라 지웠습니다. 잠시 뒤 다시 해 보세요.	The downloaded file is not the one that was released, so it was deleted. Please try again in a moment.
+이 릴리스에는 파일이 진짜인지 확인할 값이 없어 설치하지 않습니다. 잠시 뒤 다시 해 보세요.	This release has no value to check that the file is genuine, so it is not installed. Please try again in a moment.
+FFmpeg 이 진짜인지 확인할 값을 받지 못했습니다. 잠시 뒤 다시 해 주세요.	The value to check that FFmpeg is genuine could not be downloaded. Please try again in a moment.
+받은 FFmpeg 이 올라온 것과 달라 쓰지 않았습니다. 잠시 뒤 다시 해 주세요.	The downloaded FFmpeg is not the one that was published, so it was not used. Please try again in a moment.
+답이 너무 깁니다	The answer is too long

@@ -6,6 +6,8 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +28,18 @@ namespace ReplayLite
         public static string UpdatedFrom;
 
         static string ExeDir => Path.GetDirectoryName(Application.ExecutablePath);
-        static string WorkDir => Path.Combine(Path.GetTempPath(), UpdateCheck.App + "-update");
+        static string Root => Path.Combine(Path.GetTempPath(), UpdateCheck.App + "-update");
+        static string AdminRoot => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        /// <summary>이번에만 쓸 새 폴더. 관리자 권한으로 돌 때는 관리자만 쓸 수 있는 곳에 만든다: 확인한 파일을 실행하기 전에 다른 프로그램이 바꿔치기하지 못하게</summary>
+        internal static string NewDir() => NewDir(WindowEnumerator.IsAdmin);
+        internal static string NewDir(bool locked, string parent = null)
+        {
+            string id = Guid.NewGuid().ToString("N").Substring(0, 12); if (!locked) return Directory.CreateDirectory(Path.Combine(parent ?? Root, id)).FullName;
+            var ac = new DirectorySecurity(); var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null); ac.SetAccessRuleProtection(true, false); if (parent == null) ac.SetOwner(admins);
+            foreach (var who in new[] { admins, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+                ac.AddAccessRule(new FileSystemAccessRule(who, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            return Directory.CreateDirectory(Path.Combine(parent ?? AdminRoot, UpdateCheck.App + "-update-" + id), ac).FullName;
+        }
         const string HelperName = "Rewynd-Updater.exe";
         /// <summary>도우미에게: 설치한 뒤 ReNow 를 다시 열지 않음 (설정 '업데이트한 뒤 다시 켜기' 를 껐을 때)</summary>
         const string Stay = "--no-reopen";
@@ -43,13 +56,12 @@ namespace ReplayLite
         }
 
         /// <summary>도우미를 띄운다. 성공하면 부른 쪽이 ReNow 를 끝내야 한다</summary>
-        public static void Start(string file, string version, string theme, bool reopen = true)
+        public static void Start(string file, string sha, string version, string theme, bool reopen = true)
         {
-            string helper = Path.Combine(WorkDir, HelperName);
-            Directory.CreateDirectory(WorkDir);
+            string dir = Path.GetDirectoryName(file), helper = Path.Combine(dir, HelperName);
             File.Copy(Application.ExecutablePath, helper, true);
             if (File.Exists(Application.ExecutablePath + ".config")) File.Copy(Application.ExecutablePath + ".config", helper + ".config", true);
-            var a = new List<string> { "--apply-update", Process.GetCurrentProcess().Id.ToString(), file, Application.ExecutablePath, version, theme ?? "", I18n.En ? "en" : "ko" };
+            var a = new List<string> { "--apply-update", Process.GetCurrentProcess().Id.ToString(), file, sha, Application.ExecutablePath, version, theme ?? "", I18n.En ? "en" : "ko" };
             // 지금 실행 옵션(--profile 등)은 다시 열 때 그대로
             var mine = Environment.GetCommandLineArgs().Skip(1).ToList();
             foreach (var two in new[] { "--wait-pid", "--updated" })
@@ -57,19 +69,24 @@ namespace ReplayLite
             mine.Remove("--tray"); mine.Remove(Stay);
             if (!reopen) mine.Add(Stay);
             a.AddRange(mine);
-            Process.Start(new ProcessStartInfo(helper, string.Join(" ", a.Select(Quote))) { UseShellExecute = false, WorkingDirectory = WorkDir });
+            Process.Start(new ProcessStartInfo(helper, string.Join(" ", a.Select(Quote))) { UseShellExecute = false, WorkingDirectory = dir });
         }
 
-        static string Quote(string s) => s.Length > 0 && s.IndexOfAny(new[] { ' ', '"', '\t' }) < 0 ? s : "\"" + s.Replace("\"", "\\\"") + "\"";
+        static string Quote(string s) => NowKit.Renamed.Quote(s);
 
         /// <summary>업데이트가 끝나고 새 ReNow 가 켜진 뒤: 받은 설치 파일 · 도우미를 지운다 (받기만 하고 설치하지 않은 것은 하루 뒤)</summary>
         public static void CleanLater()
         {
-            try { if (UpdatedFrom == null && (!Directory.Exists(WorkDir) || DateTime.Now - Directory.GetLastWriteTime(WorkDir) < TimeSpan.FromDays(1))) return; } catch { return; }
             Task.Run(() =>
             {
                 Thread.Sleep(20000);
-                try { if (Directory.Exists(WorkDir)) Directory.Delete(WorkDir, true); } catch { }   // 아직 쓰는 중이면 다음에
+                try
+                {
+                    var old = (Directory.Exists(Root) ? Directory.GetDirectories(Root) : new string[0]).ToList(); if (WindowEnumerator.IsAdmin) old.AddRange(Directory.GetDirectories(AdminRoot, UpdateCheck.App + "-update-*"));
+                    foreach (var d in old) try { if (UpdatedFrom != null || DateTime.Now - Directory.GetLastWriteTime(d) > TimeSpan.FromDays(1)) Directory.Delete(d, true); } catch { }   // 아직 쓰는 중이면 다음에
+                    if (Directory.Exists(Root)) { foreach (var f in Directory.GetFiles(Root)) SafeSave.TryDelete(f); if (!Directory.EnumerateFileSystemEntries(Root).Any()) Directory.Delete(Root); }   // 예전 버전이 바로 아래에 두던 것
+                }
+                catch { }
             });
         }
 
@@ -78,9 +95,9 @@ namespace ReplayLite
         public static int HelperMain(string[] args)
         {
             int.TryParse(args[1], out int pid);
-            string file = args[2], exe = args[3], ver = args[4], theme = args[5];
-            I18n.Init(args.Length > 6 ? args[6] : "ko");
-            var rest = args.Skip(7).ToList(); bool stay = rest.Remove(Stay);
+            string file = args[2], sha = args[3], exe = args[4], ver = args[5], theme = args[6];
+            I18n.Init(args[7]);
+            var rest = args.Skip(8).ToList(); bool stay = rest.Remove(Stay);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try { T.Cur = Theme.Get(theme); } catch { }
@@ -89,7 +106,7 @@ namespace ReplayLite
             {
                 f.Shown += async (s, e) =>
                 {
-                    err = await Task.Run(() => { try { return Apply(pid, file, exe, rest, m => f.Say(m)); } catch (Exception ex) { return ex.Message; } });
+                    err = await Task.Run(() => { try { return Apply(pid, file, sha, exe, rest, m => f.Say(m)); } catch (Exception ex) { return ex.Message; } });
                     f.Done = true; f.Close();
                 };
                 Application.Run(f);
@@ -107,14 +124,19 @@ namespace ReplayLite
         }
 
         /// <summary>null = 성공, 아니면 이유</summary>
-        static string Apply(int pid, string file, string exe, List<string> rest, Action<string> say)
+        internal static string Apply(int pid, string file, string sha, string exe, List<string> rest, Action<string> say)
         {
             say("Rewynd 를 닫는 중…");
             try { using (var p = Process.GetProcessById(pid)) if (!p.WaitForExit(130000)) return "Rewynd 가 닫히지 않았습니다. 잠시 뒤 다시 해 주세요."; }
             catch (ArgumentException) { }   // 이미 끝남
             say("새 버전을 설치하는 중…");
             string dir = Path.GetDirectoryName(exe);
-            return file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ApplyZip(file, dir) : ApplySetup(file, dir, rest);
+            // 받은 뒤에 바뀌지 않았는지 다시 보고, 설치가 끝날 때까지 아무도 바꾸지 못하게 잡아 둔다
+            using (var hold = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (string.IsNullOrEmpty(sha) || UpdateCheck.Sha(hold) != sha) { hold.Dispose(); SafeSave.TryDelete(file); return UpdateCheck.Differs; }
+                hold.Position = 0; return file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ApplyZip(hold, Path.GetDirectoryName(file), dir) : ApplySetup(file, dir, rest);
+            }
         }
 
         static string ApplySetup(string file, string dir, List<string> rest)
@@ -131,7 +153,7 @@ namespace ReplayLite
             if (t >= 0 && t + 1 < rest.Count && rest.Contains("--profile")) a += " /tag=" + rest[t + 1] + " /noautorun /nodesktop /nostartmenu";
             try
             {
-                using (var p = Process.Start(new ProcessStartInfo(file, a) { UseShellExecute = true, WorkingDirectory = Path.GetTempPath() }))
+                using (var p = Process.Start(new ProcessStartInfo(file, a) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(file) }))
                 {
                     if (!p.WaitForExit(10 * 60 * 1000)) return "설치가 10분 안에 끝나지 않았습니다.";
                     return p.ExitCode == 0 ? null : p.ExitCode == 1223 ? "관리자 권한 확인을 취소했습니다." : I18n.T("설치 프로그램이 끝나지 못했습니다. 코드: ") + p.ExitCode;
@@ -140,11 +162,11 @@ namespace ReplayLite
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "관리자 권한 확인을 취소했습니다."; }
         }
 
-        static string ApplyZip(string zip, string dir)
+        static string ApplyZip(Stream zip, string work, string dir)
         {
-            string src = Path.Combine(WorkDir, "new");
+            string src = Path.Combine(work, "new");
             if (Directory.Exists(src)) Directory.Delete(src, true);
-            ZipFile.ExtractToDirectory(zip, src);
+            using (var z = new ZipArchive(zip, ZipArchiveMode.Read, true)) z.ExtractToDirectory(src);
             string exe = Directory.GetFiles(src, "Rewynd.exe", SearchOption.AllDirectories).FirstOrDefault();
             if (exe == null) return "받은 파일에 Rewynd.exe 가 없습니다.";
             src = Path.GetDirectoryName(exe);

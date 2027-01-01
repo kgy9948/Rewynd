@@ -48,8 +48,7 @@ namespace ReplayLite
 
         public void Start()
         {
-            _pipe = new NamedPipeServerStream(_name, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
-                                              PipeOptions.Asynchronous, 0, 1 << 20);
+            _pipe = Work.Pipe(_name, PipeDirection.Out, 1, PipeOptions.Asynchronous, 0, 1 << 20);
             _thread = new Thread(Run) { IsBackground = true, Name = "Audio " + _name, Priority = ThreadPriority.AboveNormal };
             _thread.SetApartmentState(ApartmentState.MTA);
             _thread.Start();

@@ -271,8 +271,9 @@ namespace ReplayLite
             try { l.BeginGetContext(OnGsi, l); } catch { }
             try
             {
-                string body;
-                using (var sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) body = sr.ReadToEnd();
+                // 게임은 Origin 없이 보낸다. 브라우저로 연 웹 페이지가 게임인 척하는 것은 받지 않음
+                if (ctx.Request.HttpMethod != "POST" || ctx.Request.Headers["Origin"] != null || ctx.Request.Headers["Sec-Fetch-Site"] != null) { ctx.Response.StatusCode = 403; ctx.Response.Close(); return; }
+                string body = ApiServer.ReadLimited(ctx.Request, 1 << 20);
                 ctx.Response.StatusCode = 200;
                 ctx.Response.Close();
                 HandleGsi(MiniJson.Parse(body));

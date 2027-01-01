@@ -374,7 +374,13 @@ namespace ReplayLite
     // ─────────────────────────────────────────────
     public abstract class UdpFeed : Feed
     {
-        UdpClient _udp; DateTime _last = DateTime.MinValue; int _port;
+        UdpClient _udp; DateTime _last = DateTime.MinValue, _logged = DateTime.MinValue; int _port;
+        /// <summary>같은 집 · 같은 사설망에서 온 것인가 (F1 을 콘솔 · 다른 PC 에서 보낼 때). 인터넷에서 온 것은 버린다</summary>
+        internal static bool Nearby(IPAddress a)
+        {
+            if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4(); if (IPAddress.IsLoopback(a)) return true; var b = a.GetAddressBytes(); if (b.Length != 4) return false;
+            return b[0] == 10 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 192 && b[1] == 168 || b[0] == 169 && b[1] == 254 || b[0] == 100 && b[1] >= 64 && b[1] < 128;
+        }
         /// <summary>F1 은 콘솔 · 다른 PC 에서 보내는 것도 받는다. 나머지는 이 PC 안에서만 (방화벽 창이 뜨지 않게)</summary>
         protected virtual IPAddress Bind => IPAddress.Loopback;
         public abstract void Packet(byte[] p);
@@ -405,8 +411,9 @@ namespace ReplayLite
             try { p = _udp.Receive(ref ep); }
             catch (SocketException) { Connected = (DateTime.Now - _last).TotalSeconds < 5; return; }
             catch (ObjectDisposedException) { return; }
+            if (!Nearby(ep.Address)) return;
             _last = DateTime.Now; Connected = true;
-            try { Packet(p); } catch (Exception ex) { Log.Write(C.Def.Ko + " 패킷 오류: " + ex.Message); }
+            try { Packet(p); } catch (Exception ex) { if ((DateTime.Now - _logged).TotalMinutes >= 1) { _logged = DateTime.Now; Log.Write(C.Def.Ko + " 패킷 오류: " + ex.Message); } }
         }
         public override int Every => 0;
         public override void Dispose() { base.Dispose(); try { _udp?.Close(); } catch { } }
@@ -443,7 +450,12 @@ namespace ReplayLite
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Timeout = timeout; req.ReadWriteTimeout = timeout; req.Proxy = null; req.AllowAutoRedirect = false;
             using (var resp = (HttpWebResponse)req.GetResponse())
-            using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return sr.ReadToEnd();
+            using (var src = resp.GetResponseStream())
+            {
+                var m = new MemoryStream(); var b = new byte[1 << 16]; int n;
+                while ((n = src.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > 16 << 20) throw new WebException("답이 너무 깁니다", WebExceptionStatus.MessageLengthLimitExceeded); }
+                m.Position = 0; using (var sr = new StreamReader(m, Encoding.UTF8)) return sr.ReadToEnd();
+            }
         }
 
         public override string Check()

@@ -249,8 +249,7 @@ namespace ReplayLite.UI
                     src = EditTracks.Open(_s, _path); url = ClipLibrary.Seekable(_s, _path);
                     if (src == null || src.Plain || _ocx == null) return;
                     url = null;
-                    string dir = Path.Combine(Path.GetTempPath(), "Rewynd-preview");
-                    Directory.CreateDirectory(dir);
+                    string dir = Work.Dir(_s, "preview", new FileInfo(_path).Length);
                     foreach (var old in Directory.GetFiles(dir)) try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddHours(-12)) File.Delete(old); } catch { }
                     string dst = Path.Combine(dir, Guid.NewGuid().ToString("N") + Path.GetExtension(ClipLibrary.Seekable(_s, _path)));
                     Encoders.RunCapture(ReplayEngine.FindFfmpeg(_s), $"-hide_banner -loglevel error -y -i \"{ClipLibrary.Seekable(_s, _path)}\" -map 0:v:0 -an -c copy \"{dst}\"", 120000, out int code);

@@ -107,7 +107,7 @@ namespace ReplayLite
             try
             {
                 string key = req.Headers["X-Api-Key"] ?? req.QueryString["key"];
-                if (key != _app.Settings.ApiKey) { await Json(res, 401, MiniJson.O("error", "unauthorized")); return; }
+                if (!Same(key, _app.Settings.ApiKey)) { await Json(res, 401, MiniJson.O("error", "unauthorized")); return; }
 
                 string path = req.Url.AbsolutePath.TrimEnd('/');
                 string m = req.HttpMethod;
@@ -177,8 +177,7 @@ namespace ReplayLite
                 {
                     if (m == "POST")
                     {
-                        string body;
-                        using (var sr = new StreamReader(req.InputStream, Encoding.UTF8)) body = sr.ReadToEnd();
+                        string body = ReadLimited(req, 64 << 10);
                         _app.QuickSettingsFromApi(MiniJson.Obj(MiniJson.Parse(body)));
                     }
                     await Json(res, 200, _app.QuickSettingsObject());
@@ -253,11 +252,27 @@ namespace ReplayLite
         }
 
         /// <summary>본문을 max 바이트까지만 읽는다 (넘으면 한 글자 더 길게 돌려줘 거절되게)</summary>
-        static string ReadLimited(HttpListenerRequest req, int max)
+        internal static string ReadLimited(HttpListenerRequest req, int max)
         {
             var b = new byte[max + 1]; int n = 0, r;
             while (n < b.Length && (r = req.InputStream.Read(b, n, b.Length - n)) > 0) n += r;
             return n > max ? new string('x', max + 1) : Encoding.UTF8.GetString(b, 0, n);
+        }
+
+        /// <summary>열쇠 비교: 비어 있는 열쇠는 맞지 않고, 걸린 시간으로 어디까지 맞았는지 알 수 없다</summary>
+        internal static bool Same(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b) || a.Length != b.Length) return false;
+            int d = 0; for (int i = 0; i < a.Length; i++) d |= a[i] ^ b[i]; return d == 0;
+        }
+
+        /// <summary>Range 머리글: "bytes=0-99", "bytes=100-", "bytes=-50"(끝에서 50). 보낼 수 없는 자리면 false</summary>
+        internal static bool Range(string range, long len, out long start, out long end)
+        {
+            start = 0; end = len - 1; var r = range.Substring(6).Split(',')[0].Split('-'); if (r.Length != 2) return false;
+            if (r[0].Trim().Length == 0) { if (!long.TryParse(r[1], NumberStyles.None, CultureInfo.InvariantCulture, out long last) || last == 0) return false; start = Math.Max(0, len - last); }
+            else { if (!long.TryParse(r[0], NumberStyles.None, CultureInfo.InvariantCulture, out start)) return false; if (r[1].Trim().Length > 0) { if (!long.TryParse(r[1], NumberStyles.None, CultureInfo.InvariantCulture, out end)) return false; end = Math.Min(end, len - 1); } }
+            return start < len && end >= start;
         }
 
         static double ParseD(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0;
@@ -287,12 +302,7 @@ namespace ReplayLite
                 res.ContentType = mime;
                 if (!string.IsNullOrEmpty(range) && range.StartsWith("bytes="))
                 {
-                    var r = range.Substring(6).Split(',')[0].Split('-');
-                    if (r[0].Length > 0) long.TryParse(r[0], out start);
-                    if (r.Length > 1 && r[1].Length > 0) long.TryParse(r[1], out end);
-                    else if (r[0].Length == 0 && r.Length > 1) { long.TryParse(r[1], out long suf); start = Math.Max(0, len - suf); end = len - 1; }
-                    if (start >= len || end < start) { res.StatusCode = 416; res.Headers["Content-Range"] = "bytes */" + len; res.Close(); return; }
-                    end = Math.Min(end, len - 1);
+                    if (!Range(range, len, out start, out end)) { res.StatusCode = 416; res.Headers["Content-Range"] = "bytes */" + len; res.Close(); return; }
                     res.StatusCode = 206;
                     res.Headers["Content-Range"] = $"bytes {start}-{end}/{len}";
                 }

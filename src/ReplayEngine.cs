@@ -265,7 +265,7 @@ namespace ReplayLite
                 if (variant >= variants) variant = variants - 1;
 
                 AudioPipeSource.AdvanceSec = Math.Max(-1000, Math.Min(1000, _s.AudioSyncMs)) / 1000.0;
-                string runName = "ReNow_" + Process.GetCurrentProcess().Id + "_" + Environment.TickCount;
+                string runName = "ReNow_" + Process.GetCurrentProcess().Id + "_" + Guid.NewGuid().ToString("N").Substring(0, 12);   // 다른 프로그램이 미리 알 수 없는 이름
                 var audio = BuildAudio(runName);
                 foreach (var a in audio) a.Spec.Gain = RecMixer.GainFor(a.Spec, _s);
                 // 영상 시계: 오디오를 영상 0초에 맞춘다 (소리 밀림 방지)
