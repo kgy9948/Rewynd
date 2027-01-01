@@ -53,6 +53,10 @@ namespace ReplayLite
         [DataMember] public int BtnShortSeconds;
         public bool CutAfterSave => ReplayMode == "cut";
         [DataMember] public int MaxMemoryMB;
+        /// <summary>클립 편집: 비어 있음 = 처음에 묻기, "ask" = 매번 묻기, "light" 가볍게, "detail" 세세하게, "other" = EditApp 으로</summary>
+        [DataMember] public string EditWith;
+        /// <summary>별도 편집기의 실행 파일 (Store 앱은 이름!App)</summary>
+        [DataMember] public string EditApp;
         [DataMember] public int HotkeyKeys;          // System.Windows.Forms.Keys (수정자 포함)
         [DataMember] public string SaveDirectory;
         [DataMember] public string FilePrefix;
@@ -484,7 +488,7 @@ namespace ReplayLite
 
         /// <summary>녹화 방식과 상관없는 칸: 이것만 바뀌면 녹화를 다시 시작하지 않는다 (단축키 하나를 바꿔도 녹화가 끊기고 버퍼가 비던 문제)</summary>
         static readonly System.Collections.Generic.HashSet<string> NotCapture = new System.Collections.Generic.HashSet<string>((
-            "ReplaySeconds ReplayMode BtnSaveSeconds BtnShortSeconds SaveDirectory FilePrefix FileSuffix FileNamePattern Extension SubfolderPerTarget SaveCounter StartWithWindows StartupMode StartupView AutoStartBuffer NotifyOnSave SoundOnSave " +
+            "EditWith EditApp ReplaySeconds ReplayMode BtnSaveSeconds BtnShortSeconds SaveDirectory FilePrefix FileSuffix FileNamePattern Extension SubfolderPerTarget SaveCounter StartWithWindows StartupMode StartupView AutoStartBuffer NotifyOnSave SoundOnSave " +
             "DesktopVolume MicVolume DesktopMuted MicMuted AppVolumes Level UserPresets ShortSeconds LolEvents AutoClipLol AutoClipCs2 AutoClipDota GsiPort AutoClipRl RlEvents RlPort AutoClipF1 F1Events F1Port RecMarks Cs2Events DotaEvents ClipBeforeSec ClipAfterSec ClipCooldownSec " +
             "Overlay OverlayCorner OverlaySeconds RecIndicator OverlayPos OverlayStyle Panel PanelBackdrop PanelItems PanelSettings ApiEnabled ApiPort ApiKey DiscordWebhook ShareTargetMB ShareDeleteAfter Theme FontFamily FontSizePercent Language ThemeFollowSystem UiScalePercent SetupPending GitHubRepo " +
             "NoAutoUpdateCheck NoRelaunch NoBootAnim LastUpdateCheckTicks ShotFormat SaveDelaySec StorageMaxGB StorageMaxDays StorageKeepRecordings LowDiskGB PttMode PttKeys PttTailMs PeekSeconds PeekPos PeekSize NoEventLine SavedLayouts ProbeKey").Split(' '));

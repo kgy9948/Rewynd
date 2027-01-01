@@ -3724,3 +3724,112 @@ FFmpeg 가 없습니다 (일반 › FFmpeg 에서 받으세요)	FFmpeg is missin
 마지막 저장 뒤로 {0}초만 모여 있었습니다	Only {0} s had been recorded since the last save
 버퍼 메모리 한도 때문에 {0}초까지만 담깁니다	The buffer memory limit only leaves room for {0} s
 녹화가 시작된 지 얼마 안 되어 {0}초만 모여 있었습니다	Recording had only just started, so there were only {0} s
+2채널 녹화로 저장한 영상에서만 따로 조절할 수 있습니다.	These can only be set apart in clips saved with 2-channel recording.
+가볍게	Light
+검은 여백	Black bars
+검은 화면에서 시작	Fade in from black
+검은 화면으로 끝	Fade out to black
+검정	Black
+글자	Text
+글자 추가 (T)	Add text (T)
+글자 추가를 누르면 가운데 선 자리부터 3초 동안 보입니다. 필름 아래의 글자 칸을 누르면 여기서 고칩니다.	Add text shows it for 3 seconds from the centre line. Click a text box under the film to change it here.
+글자를 입력하세요	Type your text
+꽉 채우기 (옆이 잘림)	Fill (sides are cut)
+나누기 (S)	Split (S)
+나오는 때와 길이는 필름 아래의 글자 칸을 끌어서 바꿉니다.	Drag the text box under the film to change when it appears and for how long.
+남는 곳	Empty space
+남은 장면이 없습니다	There are no scenes left
+내 마이크 · 게임 소리	My mic · game sound
+넘어오는 시간	Transition time
+노랑	Yellow
+다른 음악	Other music
+다음에도 이대로 (설정 › 저장 · 단축키에서 바꿀 수 있습니다)	Do the same next time (change it in Settings › Save · hotkeys)
+대비	Contrast
+뒤 지우기 (W)	Cut after (W)
+뒤로 옮기기	Move later
+마지막 장면은 지울 수 없습니다.	The last scene can't be removed.
+멈춤	Pause
+모든 장면을 이 색으로	Use this colour for all scenes
+미리 보기를 만들지 못했습니다 (로그 확인)	The preview could not be made (see the log)
+별도 편집기로	In another editor
+보낸 뒤 삭제 (1분 뒤 휴지통으로)	Delete after sending (to the recycle bin after 1 minute)
+볼 곳: 왼쪽 ↔ 오른쪽	View: left ↔ right
+볼 곳: 위 ↔ 아래	View: top ↔ bottom
+부드럽게 나타났다 사라지기	Fade in and out
+비율	Shape
+빠르기	Speed
+뒤에 상자	Box behind
+글자 테두리	Outline
+색 맞추기	Colour
+색 진하기	Saturation
+색깔	Text colour
+글자 자리	Position
+설치된 영상 편집기를 찾지 못했습니다. 직접 고르기로 실행 파일을 골라 주세요.	No installed video editor was found. Use Choose a program to pick its exe file.
+세세하게 편집	Detailed edit
+세세하게	Detailed
+소리 없음	No sound
+소리 파일	Sound files
+아래 필름에서 장면을 누르세요.	Click a scene in the film below.
+앞 장면에서 넘어오기	Transition from the scene before
+앞 지우기 (Q)	Cut before (Q)
+앞으로 옮기기	Move earlier
+어디를 남길지는 장면 탭의 '볼 곳'으로 정합니다.	Choose what stays visible with View on the Scene tab.
+어떻게 편집할까요?	How do you want to edit?
+여기서는 할 수 없습니다. 장면의 가장자리에 너무 가깝습니다.	Not possible here: too close to the edge of the scene.
+여러 클립 잇기, 장면 넘김, 글자, 음악, 속도, 색 보정. CutSmith 편집기를 가볍게 줄인 것입니다.	Join clips, transitions, text, music, speed, colour. A light version of the CutSmith editor.
+영상 소리가 크면 음악을 줄이기	Lower the music when the clip is loud
+영상 전체에 깔 음악을 고릅니다. 짧으면 되풀이하고 끝에서 작아집니다.	Pick music for the whole video. It repeats if it is short and fades at the end.
+영상 추가	Add video
+영상 파일을 찾을 수 없습니다: 	Video file not found: 
+영상 편집기 고르기	Choose a video editor
+움직임	Movement
+원본 그대로	As the original
+음악 고르기	Choose music
+음악 크기	Music volume
+음악 파일을 찾을 수 없습니다: 	Music file not found: 
+음악을 시작할 곳	Start the music at
+이 PC에 설치된 영상 편집기로 클립을 넘깁니다.	Hands the clip to a video editor installed on this PC.
+이 글자 지우기	Remove this text
+이 장면의 소리	Sound of this scene
+이 파일에서 소리를 찾지 못했습니다.	No sound was found in this file.
+이 편집기는 다른 프로그램이 넘겨주는 파일을 받지 않아, 클립을 탐색기에서 골라 두었습니다. 편집기로 끌어다 놓으세요.	This editor does not take files from other programs, so the clip is selected in Explorer. Drag it into the editor.
+이어 붙일 영상 고르기	Choose videos to add
+장면	Scene
+장면 {0} / {1}	Scene {0} / {1}
+장면이 너무 많아 한 번에 만들 수 없습니다. 둘로 나눠 만들어 주세요.	Too many scenes to make at once. Please make it in two parts.
+지난번에 하던 편집을 이어서 엽니다. 처음부터 하려면 전체 탭에서 '처음부터 다시'를 누르세요.	Your last edit of this clip is open. To start over, press Start over on the All tab.
+지우기 (Del)	Remove (Del)
+직접 고르기…	Choose a program…
+직접 고르기	Choose a program
+처음과 끝	Beginning and end
+처음부터 다시	Start over
+천천히 다가가기	Slowly closer
+천천히 물러나기	Slowly away
+클립이 바로 열립니다.	The clip opens right away.
+편집 시작	Start editing
+편집기를 켜고 클립을 탐색기에서 골라 둡니다. 끌어다 놓으세요.	Starts the editor and selects the clip in Explorer. Drag it in.
+필름	Film
+필름을 끌어 가운데 선에 맞춥니다 · 휠로 늘이고 줄이기 · 고른 장면의 끝을 끌어 길이 바꾸기 · Space 재생 · ←→ 한 장면씩 (Shift 1초) · Ctrl+Z 되돌리기	Drag the film to the centre line · wheel to zoom · drag the ends of a selected scene to trim · Space play · ←→ one frame (Shift 1 s) · Ctrl+Z undo
+필요한 곳만 남기고 바로 보냅니다. 구간 자르기, 화면 자르기, 소리 조절.	Keep what you need and send it. Cut parts, crop the picture, set the sound.
+하던 편집은 이 클립에 기억됩니다. 원본 영상은 바뀌지 않습니다.	Your edit is remembered for this clip. The original video is not changed.
+흐린 배경	Blurred background
+흰색	White
+바로	Straight
+겹쳐서	Cross fade
+검게	Through black
+하얗게	Through white
+옆으로 밀기	Push sideways
+위로 밀기	Push up
+닦아 내기	Wipe
+동그랗게	Circle
+확 다가가기	Zoom in
+편집 방법	Edit with…
+편집을 누르면	When you press edit
+매번 묻기	Ask every time
+별도 편집기	Other editor
+클립 편집	Editing clips
+찾은 편집기가 없습니다	No editor found
+한 번만 다르게 하려면 클립 보관함에서 '편집 방법'을 누르세요.	To do it differently once, press Edit with… in the clip library.
+편집기를 열지 못했습니다: 	The editor could not be opened: 
+모든 장면	All scenes
+화면 확대	Zoom

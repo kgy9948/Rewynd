@@ -75,6 +75,7 @@ namespace ReplayLite.UI
             }
             A("재생", "", c => { OpenClip(c.Path); return Task.CompletedTask; }, BtnKind.Primary);
             A("빠른 공유 · 편집", "\uE72D", c => { OpenEditor(c.Path); return Task.CompletedTask; }, BtnKind.Primary);
+            A("편집 방법", "\uE70F", c => { OpenEditor(c.Path, 0, true); return Task.CompletedTask; });
             _marksBtn = A("킬 책갈피", "\uE8A4", c => { MarksMenu(c); return Task.CompletedTask; });
             _marksBtn.Visible = false;   // 책갈피가 있는 녹화를 골랐을 때만
             A("다듬기 · GIF", "", c => { using (var d = new TrimDialog(_app.Settings, c.Path)) if (d.ShowDialog(this) == DialogResult.OK && d.ResultPath != null) Done("저장됨: " + Path.GetFileName(d.ResultPath)); return Task.CompletedTask; });

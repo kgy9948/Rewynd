@@ -775,7 +775,7 @@ namespace ReplayLite
                     if (r.Ok)
                     {
                         double got = r.Seconds + r.More.Sum(x => x.Seconds); r.Short = Why(asked, got, sinceCut, memFull); r.Message = Recorder.Join(r.Message, r.Short);
-                        Log.Write($"저장 확인: 바란 길이 {asked} · 버퍼 {had:0.0} · 파일 {got:0.0}초 · 화면 {snaps.Sum(x => x.Frames)}장 · 끝의 정지 화면 {snaps[snaps.Count - 1].StillEnd:0.0}초 · 묶음 {snaps.Count}" + (sinceCut >= 0 ? $" · 지난 저장 뒤 {sinceCut:0.0}초" : ""));
+                        Log.Write($"저장 확인: 바란 길이 {asked} · 버퍼 {had:0.0} · 파일 {got:0.0}초 · 화면 {snaps.Sum(x => x.Frames)}장 · 끝의 정지 화면 {snaps[snaps.Count - 1].StillEnd:0.0}초 · 묶음 {string.Join(" + ", snaps.Select(x => $"{x.Seconds:0.0}({Reel.Span(x.Data):0.0})"))}" + (sinceCut >= 0 ? $" · 지난 저장 뒤 {sinceCut:0.0}초" : ""));
                     }
                 }
                 r.Tag = tag; r.Target = r.Target ?? TargetName; r.EndUtc = r.EndUtc ?? now.ToUniversalTime();
@@ -845,14 +845,14 @@ namespace ReplayLite
                 string name = Path.GetFileName(rel), path = FileNamer.MakeUnique(dir, name, ext);
                 try
                 {
-                    if (snaps.Count > 1) { if (ffmpeg != null && Join(ffmpeg, snaps, path, ext)) return new SaveResult { Ok = true, Path = path, Seconds = Checked(s, ffmpeg, snaps, path, ext, seconds) }; }
+                    if (snaps.Count > 1) { if (ffmpeg != null && Join(ffmpeg, snaps, path, ext)) { string made = path; double sec = Checked(s, ffmpeg, snaps, ref made, ext, seconds); return new SaveResult { Ok = true, Path = made, Seconds = sec }; } }
                     else if (ext == "ts" && cut == null)
                     {
                         SafeSave.WriteWhole(path, snaps[0].WriteTo);
                         return new SaveResult { Ok = true, Path = path, Seconds = seconds };
                     }
                     else if (ffmpeg != null && Remux(ffmpeg, snaps[0], path, ext, cut, encode ? ClipLibrary.H264Args(s, 0) + $"-c:a aac -b:a {Math.Max(128, s.AudioBitrateKbps)}k " : null))
-                        return new SaveResult { Ok = true, Path = path, Seconds = cut != null ? seconds : Checked(s, ffmpeg, snaps, path, ext, seconds) };
+                        { string made = path; double sec = cut != null ? seconds : Checked(s, ffmpeg, snaps, ref made, ext, seconds); return new SaveResult { Ok = true, Path = made, Seconds = sec }; }
                 }
                 finally { FileNamer.Release(path); }
 
@@ -872,7 +872,7 @@ namespace ReplayLite
         }
 
         /// <summary>다 쓴 파일의 길이를 재어, 담으려던 것보다 많이 짧으면 다른 방법으로 다시 만든다. 돌려주는 값은 파일의 실제 길이</summary>
-        static double Checked(AppSettings s, string ffmpeg, List<ReplayBuffer.Snapshot> snaps, string path, string ext, double want)
+        static double Checked(AppSettings s, string ffmpeg, List<ReplayBuffer.Snapshot> snaps, ref string path, string ext, double want)
         {
             double held = snaps.Sum(x => Reel.Span(x.Data)); if (held > 0) want = held;      // 인코더가 늦게 내보내는 중이면 받은 때로 잰 길이와 다를 수 있다 → 담은 자료에 적힌 시각으로
             double len = ClipLibrary.ProbeDuration(s, path); if (len <= 0) { Log.Write("저장한 파일의 길이를 읽지 못함"); return want; }
@@ -885,11 +885,34 @@ namespace ReplayLite
                 if (ext == "mp4" || ext == "mov") { a.Append("-movflags +faststart "); if (snaps[0].IsHevc) a.Append("-tag:v hvc1 "); }
                 a.Append("-avoid_negative_ts make_zero -f ").Append(ext == "mkv" ? "matroska" : ext == "ts" ? "mpegts" : ext).Append(" \"").Append(next).Append('"');
                 string err = Encoders.RunCapture(ffmpeg, a.ToString(), 120000, out int code); double two = code == 0 && File.Exists(next) ? ClipLibrary.ProbeDuration(s, next) : 0;
-                if (two > len) { File.Delete(path); File.Move(next, path); Log.Write($"다시 만든 파일: {two:0.0}초"); return two; }
+                if (two > len) { bool ok = Swap(next, ref path); Log.Write(ok ? $"다시 만든 파일: {two:0.0}초" : $"다시 만든 파일로 바꾸지 못해 먼저 만든 {len:0.0}초짜리를 그대로 둠"); return ok ? two : len; }
                 Log.Write($"다시 만들어도 {two:0.0}초 {err}"); return len;
             }
             catch (Exception ex) { Log.Write("다시 만들기 실패: " + ex.Message); return len; }
             finally { SafeSave.TryDelete(raw); SafeSave.TryDelete(next); }
+        }
+
+        /// <summary>시험용: File.Replace 대신 (새 파일, 있던 파일, 비켜 둘 이름)</summary>
+        internal static Action<string, string, string> SwapForTest;
+        /// <summary>path 를 next 로 바꾼다. 어느 순간에 실패하거나 꺼져도 온전한 클립 하나는 보통 이름으로 남는다 (백신이 파일을 잡고 있을 때 등).
+        /// 바꾸지 못하고 이름도 되돌리지 못하면 path 는 실제로 남은 파일</summary>
+        internal static bool Swap(string next, ref string path)
+        {
+            string old = FileNamer.MakeUnique(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + "_old", Path.GetExtension(path).TrimStart('.'));
+            try
+            {
+                if (SwapForTest != null) SwapForTest(next, path, old); else File.Replace(next, path, old, true);
+                SafeSave.TryDelete(old); return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("클립 바꾸기 실패: " + ex.Message);
+                // 있던 파일만 비켜지고 새 파일이 못 들어온 경우: 이름을 되돌린다
+                for (int i = 0; i < 10 && !File.Exists(path) && File.Exists(old); i++) try { File.Move(old, path); } catch { Thread.Sleep(100); }
+                if (!File.Exists(path) && File.Exists(old)) path = old;
+                return false;
+            }
+            finally { FileNamer.Release(old); }
         }
 
         /// <summary>다시 시작하느라 끊긴 조각들을 저장 폴더에 잠깐 쓰고 한 파일로 잇는다</summary>

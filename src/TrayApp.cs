@@ -1124,7 +1124,7 @@ namespace ReplayLite
 
         // ─────────────────────────────────────────────
         Action _balloonAction;
-        void Notify(string title, string text, ToolTipIcon icon)
+        internal void Notify(string title, string text, ToolTipIcon icon)
         {
             _balloonAction = null;
             _tray.BalloonTipTitle = I18n.T(title);

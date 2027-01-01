@@ -159,6 +159,14 @@ namespace ReplayLite
             }) { IsBackground = true, Name = "되감기 읽기" }.Start();
         }
 
+        /// <summary>파일을 읽는 FFmpeg (args 뒤에 pipe:1 이 붙는다)</summary>
+        public ReelPipe(string ff, string args)
+        {
+            _p = Process.Start(new ProcessStartInfo(ff, "-hide_banner -nostdin -loglevel error " + args + " pipe:1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true }); try { _p.StandardInput.Close(); } catch { }   // 창 프로그램에는 표준 입력이 없어, 그대로 물려주면 멈추는 일이 있다
+            Native.AttachToKillJob(_p.Handle);      // 편집 창은 사용자가 보고 기다리는 것이라 우선순위를 낮추지 않는다 (CPU 가 바쁘면 첫 화면에 몇 초씩 걸렸다)
+            Out = _p.StandardOutput.BaseStream;
+        }
+
         /// <summary>buf 를 가득 채우면 true (끝이면 false)</summary>
         public bool Fill(byte[] buf)
         {
@@ -250,6 +258,13 @@ namespace ReplayLite
             new Thread(Read) { IsBackground = true, Name = "되감기 화면" }.Start();
         }
 
+        /// <summary>이미 만들어 둔 화면 (BGR) · 소리 (16비트 48kHz 스테레오, 없으면 null)</summary>
+        internal ReelPlayer(ReelPipe video, ReelPipe sound, double from, double len, int w, int h, int fps)
+        {
+            W = w; H = h; _size = w * h * 3; _from = from; _len = Math.Max(0.05, len); _fps = _src = fps; _v = video; if (sound != null) _snd = new PcmOut(sound);
+            new Thread(Read) { IsBackground = true, Name = "편집 화면" }.Start();
+        }
+
         void Read()
         {
             while (!_dead)
@@ -266,7 +281,7 @@ namespace ReplayLite
         public double Pos { get { lock (_q) return _from + Math.Min(_len, Math.Max(0, _shown) / _src); } }
         public double Done => Math.Max(0, Math.Min(1, (Pos - _from) / _len));
         public bool Ended { get { lock (_q) return _end && _q.Count == 0 && (_shown >= 0 || _read == 0) && (double.IsNaN(_t0) || Now - _t0 > (_shown + 1) / _fps); } }
-        internal string DevState { get { lock (_q) return $"end={_end} q={_q.Count} shown={_shown} read={_read}"; } }
+        internal string DevState { get { lock (_q) return $"snd={_snd?.Ready} end={_end} q={_q.Count} shown={_shown} read={_read}"; } }
         /// <summary>한 장도 풀지 못하고 끝남</summary>
         public bool Failed { get { lock (_q) return _end && _read == 0; } }
 

@@ -140,6 +140,26 @@ namespace ReplayLite.Tests
             Eq(null, ReplayEngine.Why(300, 150, 150, false), "보통"); Eq(true, ReplayEngine.Why(300, 60, -1, true).Contains("메모리")); Eq(null, ReplayEngine.Why(300, 299, -1, false)); Eq(null, ReplayEngine.Why(15, 13, -1, false));
         }
 
+        /// <summary>짧은 클립을 다시 만든 것으로 바꾸다 실패해도 온전한 클립 하나는 남는다</summary>
+        static void T_SwapSafe()
+        {
+            string ff = RealFf("SwapSafe"); if (ff == null) return; var ts = HoleTs(ff, 24, "1", NewKeys, "libx264 -preset ultrafast -bf 2", NumPic); int n = 0;
+            foreach (string how in new[] { "되는 경우", "누가 파일을 잡고 있음", "비키기까지만 됨", "이름도 못 되돌림" })
+            {
+                string dir = Path.Combine(Tmp, "swap" + ++n); Directory.CreateDirectory(dir); var s = new AppSettings { SaveDirectory = dir, FfmpegPath = ff, FileNamePattern = "{prefix}_{count}", ReplaySeconds = 10 };
+                var e = new ReplayEngine(); e.Buffer.WindowSeconds = 10; e.Buffer.BeginSession("f", "G", "x"); var w = new Flow(ts, e.Buffer, 9000); SetClock(e.Buffer, () => w.Ms); w.To(20); FileStream held = null; int least = 99;
+                ReplayEngine.Fault = "remux"; ReplayEngine.SwapForTest = (next, path, old) =>
+                {
+                    if (n == 1) File.Replace(next, path, old, true);
+                    if (n == 2) using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) File.Replace(next, path, old, true);
+                    if (n >= 3) { File.Move(path, old); if (n == 4) held = File.Open(old, FileMode.Open, FileAccess.Read, FileShare.Read); least = Directory.GetFiles(dir, "*.mp4").Length; throw new IOException("막힘"); }
+                };
+                SaveResult r; try { r = e.SaveAsync(s).Result; } finally { ReplayEngine.Fault = null; ReplayEngine.SwapForTest = null; held?.Dispose(); }
+                Eq(true, r.Ok && File.Exists(r.Path), how + " " + r.Path); Eq("", Err(ff, r.Path), how + " 온전함"); double l = Len(s, r.Path); Eq(true, n == 1 ? l > 9.5 : l > 0.5 && l < 2, $"{how} 길이 {l:0.0}"); Eq(true, Math.Abs(r.Seconds - l) < 0.3, "알린 길이"); Eq(true, least >= 1, "빈 순간 없음");
+                Eq(1, Directory.GetFiles(dir).Length, how + " 남은 파일 " + string.Join(" ", Directory.GetFiles(dir).Select(Path.GetFileName)));
+            }
+        }
+
         /// <summary>정지 화면과 멎은 캡처를 가려낸다</summary>
         static void T_StallWatch()
         {
@@ -177,9 +197,10 @@ namespace ReplayLite.Tests
         {
             string shim = Environment.GetEnvironmentVariable("SYNC_SHIM"), ff = RealFf("Soak"); if (!double.TryParse(Environment.GetEnvironmentVariable("SOAK_MIN"), out double mins) || string.IsNullOrEmpty(shim) || ff == null) { Console.WriteLine("    (SOAK_MIN 없음 → 건너뜀)"); return; }
             bool real = Environment.GetEnvironmentVariable("SOAK_KIND") == "real", cut = Environment.GetEnvironmentVariable("SOAK_CUT") == "1"; string dir = Path.Combine(Tmp, "soak"); Directory.CreateDirectory(dir); Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
-            var s = new AppSettings { FfmpegPath = shim, SaveDirectory = dir, Target = TargetKind.Monitor, Encoder = real ? "h264_amf" : "libx264", Preset = SpeedPreset.Performance, ZeroCopy = false, DesktopAudio = true, Microphone = true, MultiTrack = true, ReplaySeconds = 60, ReplayMode = cut ? "cut" : "keep", ResMode = "off", Preview = false, FileNamePattern = "{count}", MonitorIndex = 0, Level = UiLevel.Expert, ExtraEncoderArgs = real ? "" : "-tune zerolatency" };   // 하드웨어 인코더처럼 프레임을 오래 쥐지 않게
-            Environment.SetEnvironmentVariable("SHIM_AUDIO", "0"); Environment.SetEnvironmentVariable("SHIM_REAL", real ? "1" : null); string[] pics = { "testsrc2=s=640x360:r=60,realtime", "testsrc2=s=640x360:r=60,realtime,select='lt(mod(t\\,31)\\,12)+lt(mod(t\\,1.3)\\,0.02)'", "testsrc2=s=800x450:r=30,realtime,select='lt(mod(t\\,90)\\,20)+lt(mod(t\\,2.1)\\,0.04)'", "testsrc2=s=640x360:r=60,realtime,select='lt(t\\,25)'" };
-            var open = AudioPipeSource.Open; AudioPipeSource.Open = sp => new FakeSound(sp.IsMic, 0, () => 0, 1e9); var eng = new ReplayEngine(); var lags = new List<KeyValuePair<double, double>>(); double lost = 0; double Lag() { var c = RecMixer.LiveSources().Select(a => a.Clock).FirstOrDefault(x => x != null); return c == null ? 0 : c.Lag; } var rnd = new Random(7); int saves = 0, bad = 0, restarts = 0, early = 0; double least = 99; long mem = 0;
+            var s = new AppSettings { FfmpegPath = shim, SaveDirectory = dir, Target = TargetKind.Monitor, Encoder = real ? "h264_amf" : "libx264", Preset = SpeedPreset.Performance, ZeroCopy = false, DesktopAudio = true, Microphone = true, MultiTrack = true, ReplaySeconds = 60, ReplayMode = cut ? "cut" : "keep", ResMode = "balanced", Preview = false, FileNamePattern = "{count}", MonitorIndex = 0, Level = UiLevel.Expert, ExtraEncoderArgs = real ? "" : "-tune zerolatency" };   // 하드웨어 인코더처럼 프레임을 오래 쥐지 않게
+            Environment.SetEnvironmentVariable("SHIM_AUDIO", "0"); Environment.SetEnvironmentVariable("SHIM_REAL", real ? "1" : null); string[] pics = { "testsrc2=s=320x180:r=30,realtime", "testsrc2=s=320x180:r=30,realtime,select='lt(mod(t\\,31)\\,12)+lt(mod(t\\,1.3)\\,0.02)'", "testsrc2=s=400x224:r=30,realtime,select='lt(mod(t\\,90)\\,20)+lt(mod(t\\,2.1)\\,0.04)'", "testsrc2=s=320x180:r=30,realtime,select='lt(t\\,25)'" };
+            var open = AudioPipeSource.Open; AudioPipeSource.Open = sp => new FakeSound(sp.IsMic, 0, () => 0, 1e9); var eng = new ReplayEngine(); var lags = new List<KeyValuePair<double, double>>(); double lost = 0; double Lag() { var c = RecMixer.LiveSources().Select(a => a.Clock).FirstOrDefault(x => x != null); if (c == null) return 0; double last = c.Last(out _); return double.IsNaN(last) ? 0 : Math.Max(c.Lag, VideoClock.Now - last - 2.3); }   // 프레임 사이가 2.1초를 넘으면 소스가 멎어 있는 것
+             var rnd = new Random(int.TryParse(Environment.GetEnvironmentVariable("SOAK_SEED"), out int seed) ? seed : 7); int saves = 0, bad = 0, restarts = 0, early = 0; double least = 99; long mem = 0;
             try
             {
                 eng.UpdateProbe(new Encoders.ProbeResult { HasGfxCapture = true, Version = "8", Available = new HashSet<string> { "libx264", "h264_amf" } }); var w = Stopwatch.StartNew(); double phase = -1, began = 0, lastSave = -999, lastSwitch = 0; int kind = 0;

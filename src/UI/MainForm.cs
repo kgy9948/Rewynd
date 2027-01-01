@@ -788,10 +788,32 @@ namespace ReplayLite.UI
             return p;
         }
 
-        /// <summary>빠른 공유 · 편집 창 (클립 보관함 · 홈 · 저장 알림에서)</summary>
-        public void OpenEditor(string path, double at = 0)
+        /// <summary>편집 (클립 보관함 · 홈 · 저장 알림에서). 처음에는 어떻게 편집할지 묻고, 고른 대로 기억한다</summary>
+        /// <param name="ask">이번에는 다시 고르기</param>
+        public void OpenEditor(string path, double at = 0, bool ask = false)
         {
             if (!File.Exists(path)) return;
+            string how = _app.Settings.EditWith; var app = how == EditChoice.Other ? EditorApps.Get(_app.Settings.EditApp) : null;
+            if (ask || how != EditChoice.Light && how != EditChoice.Detail && app == null)
+            {
+                using (var c = new EditChoice(_app.Settings))
+                {
+                    if (c.ShowDialog(this) != DialogResult.OK) return; how = c.How; app = c.App;
+                    // 열려 있는 설정 창의 값(_s)도 함께 바꿔, 나중에 적용해도 옛 값으로 돌아가지 않게
+                    if (c.Remember) { foreach (var s in new[] { _app.Settings, _s, _s?.Origin }.Where(x => x != null).Distinct()) { s.EditWith = how; if (app != null) s.EditApp = app.Exe; } _app.Settings.Save(); }
+                }
+            }
+            if (how == EditChoice.Other)
+            {
+                try { string say = EditorApps.Open(app, path); if (say != null) _app.Notify(say.Split('\n')[0], say.Substring(say.IndexOf('\n') + 1), ToolTipIcon.Info); }
+                catch (Exception ex) { I18n.Box(this, I18n.T("편집기를 열지 못했습니다: ") + ex.Message, "Rewynd", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                return;
+            }
+            if (how == EditChoice.Detail)
+            {
+                using (var d = new DetailEditor(_app.Settings, path, at)) { d.ShowDialog(this); if (d.ResultPath != null && _page == "clips") RefreshClips(); }
+                return;
+            }
             using (var d = new ClipEditor(_app.Settings, path, at))
             {
                 d.ShowDialog(this);

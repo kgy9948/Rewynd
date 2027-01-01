@@ -112,6 +112,18 @@ namespace ReplayLite.UI
                             ed.Close();
                             continue;
                         }
+                        if (p == "detail" || p == "choice")
+                        {
+                            // 편집 고르기 · 세세하게: RENOW_EDITOR_CLIP 클립 (RENOW_MUSIC 음악)
+                            string cl = Environment.GetEnvironmentVariable("RENOW_EDITOR_CLIP");
+                            if (p == "choice") { using (var ch = new EditChoice(app.Settings) { StartPosition = FormStartPosition.Manual, Location = new Point(-31900, -31900) }) { ch.Show(); await Task.Delay(700); Capture(ch, Path.Combine(dir, $"{i}_choice.png")); ch.Pick(2); await Task.Delay(300); Capture(ch, Path.Combine(dir, $"{i}_choice_other.png")); } continue; }
+                            var de = new DetailEditor(app.Settings, cl) { StartPosition = FormStartPosition.Manual, ShowInTaskbar = false, Location = new Point(-31900, -31900) }; de.Show(); await Task.Delay(4500); Capture(de, Path.Combine(dir, $"{i}_detail_1open.png"));
+                            de.DevSeek(4); de.DevProject.Split(4); de.DevProject.Split(9); var dp = de.DevProject; dp.Clips[1].Trans = 1; dp.Clips[1].Speed = 0.5; dp.Clips[2].Trans = 6; dp.Clips[1].Scale = 160; de.DevChanged(); de.DevSelect(1); de.DevSeek(6); await Task.Delay(6000); Capture(de, Path.Combine(dir, $"{i}_detail_2scene.png"));
+                            de.DevText(I18n.En ? "Got every last one!" : "마지막 한 명까지!"); await Task.Delay(4000); Capture(de, Path.Combine(dir, $"{i}_detail_3text.png"));
+                            string mu = Environment.GetEnvironmentVariable("RENOW_MUSIC"); if (File.Exists(mu ?? "")) de.SetMusic(mu); de.DevTab(2); await Task.Delay(1500); Capture(de, Path.Combine(dir, $"{i}_detail_4sound.png"));
+                            dp = de.DevProject; dp.Shape = 2; dp.Fit = 1; de.DevChanged(); de.DevTab(3); await Task.Delay(4000); Capture(de, Path.Combine(dir, $"{i}_detail_5all.png"));
+                            double was = de.DevPos; de.DevPlay(); await Task.Delay(6000); double now = de.DevPos; Log.Write("세세하게 시험: " + de.DevPlayer); de.DevPlay(); Log.Write($"세세하게 시험: 재생 {was:0.0} → {now:0.0}"); await de.DevMake(0); await Task.Delay(500); Capture(de, Path.Combine(dir, $"{i}_detail_6made.png")); Log.Write("세세하게 시험: " + de.DevStatus + " · " + (de.ResultPath == null ? "없음" : ClipLibrary.ProbeDuration(app.Settings, de.ResultPath).ToString("0.0") + "초 / " + de.DevProject.Length.ToString("0.0"))); de.Close(); continue;
+                        }
                         if (p == "duo")
                         {
                             // 두 시점: RENOW_DUO = 내 영상|친구 영상 (만든 것)

@@ -1,5 +1,19 @@
 # Rewynd 변경 내역 (옛 이름 ReNow · ReplayLite)
 
+## 1.13.0 (2027-01-01) — 세 가지 편집 · Three ways to edit
+- **편집을 처음 누르면 어떻게 편집할지 묻습니다.** 고른 것을 기억하고, 설정 › 저장 · 단축키에서 바꿉니다. 한 번만 다르게 하려면 클립 보관함의 '편집 방법'을 누르세요.
+  - **가볍게**: 지금까지의 편집 창입니다. 필요한 곳만 남기고 바로 보냅니다.
+  - **세세하게** (새 편집 창): CutSmith 편집기를 가볍게 줄인 것입니다. 가운데 선에 필름을 맞춰 나누고 지웁니다. 여러 클립 잇기, 장면 넘김 8가지, 빠르기, 화면 확대와 천천히 다가가기, 색 맞추기, 글자, 음악, 세로 · 정사각 화면을 쓸 수 있습니다. 하던 편집은 클립마다 기억합니다.
+  - **별도 편집기로**: 이 PC에 설치된 영상 편집기를 찾아 클립을 넘깁니다. CutSmith, Shotcut, Kdenlive, OpenShot, Avidemux, LosslessCut 은 클립이 바로 열립니다. 프리미어 프로, 다빈치 리졸브, 캡컷처럼 파일을 넘겨받지 않는 편집기는 켜 주고, 클립을 탐색기에서 골라 둡니다.
+- 짧게 저장된 클립을 다시 만들 때, 다른 프로그램이 파일을 잡고 있어도 먼저 만든 클립이 사라지지 않습니다.
+
+---
+- **The first time you press edit, Rewynd asks how you want to edit.** Your choice is remembered and can be changed in Settings › Save · hotkeys. To do it differently once, press Edit with… in the clip library.
+  - **Light**: the edit window you know. Keep what you need and send it.
+  - **Detailed** (a new window): a light version of the CutSmith editor. Line the film up with the centre line to split and remove. Join several clips, 8 transitions, speed, zoom and slow movement, colour, text, music, vertical and square video. Your edit is remembered for each clip.
+  - **In another editor**: finds the video editors installed on this PC and hands them the clip. CutSmith, Shotcut, Kdenlive, OpenShot, Avidemux and LosslessCut open it right away. Editors that do not take files from other programs, such as Premiere Pro, DaVinci Resolve and CapCut, are started and the clip is selected in Explorer.
+- When a clip that came out too short is made again, the first one is no longer lost if another program is holding the file.
+
 ## 1.12.3 (2027-01-01) — 1초짜리 클립 · One-second clips
 - **클립이 가끔 0:01 로 저장되던 문제**를 고쳤습니다. 화면 캡처가 오류 없이 멎거나 화면이 오래 바뀌지 않으면, 소리는 계속 모이는데도 마지막 1~2초만 저장됐습니다. 이제 그동안의 소리와 멈춰 있던 화면이 설정한 길이만큼 남습니다.
 - **캡처가 멎으면 스스로 알아채고 다시 시작합니다.** 모니터를 껐다 켜거나, 케이블을 뺐다 꽂거나, 절전에서 깨어난 뒤에도 확인합니다.

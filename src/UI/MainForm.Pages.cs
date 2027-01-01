@@ -765,6 +765,12 @@ namespace ReplayLite.UI
             if (_s.Level != UiLevel.Expert)
                 Row(c, "최대 메모리", L.Row(Number(128, 32768, _s.MaxMemoryMB, v => _s.MaxMemoryMB = v, 110, 128), Unit("MB (넘으면 오래된 부분부터 버림)")));
 
+            var ed = Card(f, "클립 편집"); var apps = EditorApps.Find(); var mine = EditorApps.Get(_s.EditApp, apps); if (mine != null && !apps.Contains(mine)) apps.Add(mine);
+            var which = Combo(300, mine == null ? -1 : apps.FindIndex(a => a.Exe == mine.Exe), v => { if (v >= 0 && v < apps.Count) _s.EditApp = apps[v].Exe; }, apps.Count == 0 ? new[] { "찾은 편집기가 없습니다" } : apps.Select(a => a.Name).ToArray());
+            var exe = new TButton("직접 고르기", BtnKind.Normal); exe.Click += (s, e) => { using (var d = new OpenFileDialog { Title = I18n.T("영상 편집기 고르기"), Filter = I18n.T("프로그램") + "|*.exe" }) if (d.ShowDialog(this) == DialogResult.OK) { if (apps.Count == 0) which.Items.Clear(); apps.Add(new EditorApp { Name = Path.GetFileNameWithoutExtension(d.FileName), Exe = d.FileName, OpensFile = true }); which.Items.Add(apps[apps.Count - 1].Name); which.SelectedIndex = apps.Count - 1; which.Invalidate(); } };
+            Row(ed, "편집을 누르면", Combo(300, _s.EditWith == "light" ? 1 : _s.EditWith == "detail" ? 2 : _s.EditWith == "other" ? 3 : 0, v => { _s.EditWith = v == 1 ? "light" : v == 2 ? "detail" : v == 3 ? "other" : "ask"; if (v == 3 && string.IsNullOrEmpty(_s.EditApp) && apps.Count > 0) which.SelectedIndex = 0; }, "매번 묻기", "가볍게", "세세하게", "별도 편집기로"));
+            Row(ed, "별도 편집기", L.Row(which, exe)); Span(ed, L.Text("한 번만 다르게 하려면 클립 보관함에서 '편집 방법'을 누르세요.", true, 760));
+
             var h = Card(f, "단축키", "칸을 클릭하고 원하는 키 조합을 누르세요 (Backspace = 해제). 게임 중에도 동작합니다.");
             Row(h, "리플레이 저장", HotkeyInput((Keys)_s.HotkeyKeys, k => _s.HotkeyKeys = (int)k));
             Row(h, "짧게 저장", HotkeyInput((Keys)_s.HotkeyShortKeys, k => _s.HotkeyShortKeys = (int)k));

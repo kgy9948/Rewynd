@@ -14,7 +14,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Made with Claude](https://img.shields.io/badge/made%20with-Claude%20Code-D97757)
 ![Encoders](https://img.shields.io/badge/HW-NVENC%20%7C%20AMF%20%7C%20QSV-76B900)
-![Version](https://img.shields.io/badge/version-1.12.3-orange)
+![Version](https://img.shields.io/badge/version-1.13.0-orange)
 
 <img src="docs/images/home.png" width="85%" alt="Rewynd 홈">
 
@@ -61,6 +61,7 @@
 | ⚡ **자동 클립** | 리그 오브 레전드 · CS2 · Dota 2 · 로켓 리그 · F1 의 이벤트(킬 · 멀티킬 · 골 · 추월 …)에서 자동 저장. 그 밖의 게임은 **시험 단계**로 넣어 두었습니다 (기본 꺼짐, [목록](#-자동-클립)) |
 | 🗂️ **클립 보관함** | 재생 · 다듬기 · 디스코드 웹훅으로 보내기(용량 초과 시 자동 압축) |
 | 📤 **빠른 공유 · 편집** | 여러 구간 자르기 · 빼기, 화면 일부만 자르기(16:9 · 9:16 · 1:1 · 4:5), **소리 믹서**(2채널 녹화로 저장한 영상의 내 마이크 / 게임 소리를 따로 0~200%), 소리 있는 미리 보기 → 파일 · 디스코드(무료 · 니트로) · 카카오톡 · 유튜브 · 쇼츠 · 릴스 · 틱톡 · X · GIF 에 맞춰 만들고, 클립보드에 넣거나 업로드 페이지를 엶. '전송 후 삭제'를 켜면 만든 파일을 1분 뒤 휴지통으로 |
+| 🎬 **세 가지 편집** | 편집을 처음 누르면 고릅니다: **가볍게**(빠른 공유 · 편집), **세세하게**(여러 클립 잇기 · 장면 넘김 · 글자 · 음악 · 빠르기 · 색 맞추기), **별도 편집기로**(CutSmith 등 이 PC에 설치된 편집기로 넘기기) |
 | 🕹️ **Rewynd 오버레이** | 단축키(기본 `Ctrl + Alt + O`)로 게임 위에 여는 패널: 상태 · 저장 · 최근 클립 · 녹음 믹서 · 빠른 설정 · 종료/다시 시작. 보일 칸과 바꿀 설정을 고르고, 뒤 화면은 블러 · 어둡게 · 까맣게 · 그대로 (기본 꺼짐) |
 | 🔔 **저장 알림** | 화면 9곳 중 원하는 위치에, 알림 카드 · '클립 완료!' · 아이콘만 · 표시 안 함. 알림 · 오버레이는 녹화에 찍히지 않음 |
 | 📱 **TapDeck 연동** | 로컬 API로 태블릿 컴패니언 앱에서 저장 · 재생 · 믹서 조절 |
@@ -251,7 +252,7 @@ tests\bin\Release\net48\ReNowTests.exe
 It sits in the tray, keeps the last N seconds of encoded video in a RAM ring buffer (no disk writes), and saves them with a hotkey
 using `ffmpeg -c copy` (no re-encode). It can also record from start to finish with pause and resume (`Ctrl+Alt+F11` / `Ctrl+Alt+F12`), reusing the same encoded stream. Capture uses Windows.Graphics.Capture through FFmpeg's `gfxcapture`, encoding goes straight
 to NVENC / AMF / QSV (x264 fallback), audio is WASAPI loopback + mic. Extras: game auto-detect, auto clips for League of Legends, CS2, Dota 2, Rocket League and F1 (many more games are included as experimental and are off by default; mods can request clips through `POST /api/event`),
-a clip library with trimming and Discord webhook upload, a quick-share editor (multi-part cuts, screen crop, ready-made exports for Discord, KakaoTalk, YouTube/Shorts, Instagram Reels, TikTok, X and GIF), recording presets (built-in and your own), a live mic meter, a hotkey overlay panel over your game (status, save, recent clips, mixer, quick settings, quit/restart; blur/dim/black backdrop; off by default), save notifications in 9 positions and 4 styles that never show up in recordings, a local API for the TapDeck tablet companion, 12 window themes.
+a clip library with trimming and Discord webhook upload, a detailed editor (joining clips, transitions, text, music, speed, colour), handing clips to an installed editor such as CutSmith, a quick-share editor (multi-part cuts, screen crop, ready-made exports for Discord, KakaoTalk, YouTube/Shorts, Instagram Reels, TikTok, X and GIF), recording presets (built-in and your own), a live mic meter, a hotkey overlay panel over your game (status, save, recent clips, mixer, quick settings, quit/restart; blur/dim/black backdrop; off by default), save notifications in 9 positions and 4 styles that never show up in recordings, a local API for the TapDeck tablet companion, 12 window themes.
 Since 1.2.0: a screenshot hotkey (last frame of the buffer), save delay, mic push-to-talk / push-to-mute, storage management (old clips to the Recycle Bin) and a Labs page with experimental features (all off by default). Since 1.3.0 Labs also has opt-in system tuning (FFmpeg on the high-performance GPU, 1 ms timer for background apps on Windows 11, MMCSS priority for recording audio) with a warning dialog, an exact backup/restore of the original registry values and an 'Undo all' button.
 Since 1.12.0: rewind and pick (lay the buffer out as a strip and save only the part you want, or hold it with `Ctrl+Alt+F5` and pick later), an instant replay window over the game (`Ctrl+Alt+F6`, never takes focus, never recorded), clip notes and color labels, an event line per session, stories made from a session's clips, two views matched by sound, and two more Labs features (sound cue, cut quiet parts).
 The UI is Korean with an English translation table (`src/i18n_en.tsv`).
