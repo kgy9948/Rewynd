@@ -3840,3 +3840,6 @@ FFmpeg 가 없습니다 (일반 › FFmpeg 에서 받으세요)	FFmpeg is missin
 FFmpeg 이 진짜인지 확인할 값을 받지 못했습니다. 잠시 뒤 다시 해 주세요.	The value to check that FFmpeg is genuine could not be downloaded. Please try again in a moment.
 받은 FFmpeg 이 올라온 것과 달라 쓰지 않았습니다. 잠시 뒤 다시 해 주세요.	The downloaded FFmpeg is not the one that was published, so it was not used. Please try again in a moment.
 답이 너무 깁니다	The answer is too long
+누른 뒤 더 담기	Keep after press
+초 (0~60 · 0 = 바로 저장 · 변경 후 적용)	s (0–60 · 0 = instant · click Apply)
+다시 누르면 지금까지 저장합니다	Press again to save now

@@ -107,7 +107,7 @@ namespace ReplayLite
             bool hw = true;
             try { hw = Encoders.Resolve(_s.Encoder, _probe.Available, _s.Codec).Hardware; } catch { }
             ResourceLimits.Apply(_s, hw);
-            Buffer.WindowSeconds = Math.Max(5, _s.ReplaySeconds + Math.Max(0, _s.SaveDelaySec));   // 저장 지연만큼 더 담아 둠
+            Buffer.WindowSeconds = _s.ReplayWindow;   // 저장 지연만큼 더 담아 둠
             Buffer.CutMode = _s.CutAfterSave;
             Buffer.MaxBytes = Math.Max(64, _s.MaxMemoryMB) * 1024L * 1024L;
             _stop = false; _stall = new StallWatch();
@@ -118,7 +118,7 @@ namespace ReplayLite
         /// <summary>녹화를 끊지 않고 바꿀 수 있는 것 (길이 · 저장 방식 · 음량)</summary>
         public void UpdateLive(AppSettings s)
         {
-            Buffer.WindowSeconds = Math.Max(5, s.ReplaySeconds + Math.Max(0, s.SaveDelaySec)); Buffer.CutMode = s.CutAfterSave; RecMixer.Apply();
+            Buffer.WindowSeconds = s.ReplayWindow; Buffer.CutMode = s.CutAfterSave; RecMixer.Apply();
         }
 
         public void Stop()

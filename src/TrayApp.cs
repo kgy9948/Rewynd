@@ -88,8 +88,8 @@ namespace ReplayLite
             _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
             SynchronizationContext.SetSynchronizationContext(_ui);
             _miStatus = new ToolStripMenuItem("Rewynd") { Enabled = false };
-            _miSave = new ToolStripMenuItem("리플레이 저장", null, (s, e) => SaveReplay()) { Font = new Font(menu.Font, FontStyle.Bold) };
-            _miShort = new ToolStripMenuItem("짧게 저장", null, (s, e) => SaveReplay(Settings.ShortSeconds));
+            _miSave = new ToolStripMenuItem("리플레이 저장", null, (s, e) => SaveManual()) { Font = new Font(menu.Font, FontStyle.Bold) };
+            _miShort = new ToolStripMenuItem("짧게 저장", null, (s, e) => SaveManual(Settings.ShortSeconds));
             _miPick = new ToolStripMenuItem("되감아 고르기…", null, (s, e) => ShowPicker());
             _miToggle = new ToolStripMenuItem("버퍼 일시정지", null, (s, e) => ToggleBuffer());
             _miAdmin = new ToolStripMenuItem("관리자 권한으로 다시 실행", null, (s, e) => RestartAsAdmin());
@@ -121,8 +121,8 @@ namespace ReplayLite
             _tray.BalloonTipClicked += (s, e) => { var a = _balloonAction; _balloonAction = null; if (a != null) a(); else RevealLastSaved(); };
             UpdateTooltip();
 
-            _hkSave.Pressed += () => SaveHotkey(0);
-            _hkShort.Pressed += () => SaveHotkey(Settings.ShortSeconds);
+            _hkSave.Pressed += () => SaveManual(0);
+            _hkShort.Pressed += () => SaveManual(Settings.ShortSeconds);
             _hkShot.Pressed += TakeScreenshot;
             _hkHold.Pressed += HoldBuffer;
             _hkPeek.Pressed += Peek;
@@ -526,6 +526,7 @@ namespace ReplayLite
         public void ToggleBuffer()
         {
             bool on = Engine.Running;                         // 녹화가 켠 버퍼는 RecordStop 이 끄므로 먼저 봐 둠
+            if (on) FlushManual();
             if (on && Rec.Active) RecordStop();               // 버퍼를 끄면 녹화도 종료 · 저장
             if (on) { if (Engine.Running) Engine.Stop(); }
             else Engine.Start(Settings);
@@ -674,24 +675,54 @@ namespace ReplayLite
         void SavePending()
         {
             void One(int sec, string tag) { try { var t = Engine.SaveAsync(Settings, sec, tag, true); t.ContinueWith(x => { if (x.Result.Ok) Storage.Remember(x.Result.Path); }); } catch (Exception ex) { Log.Write("끄기 전 저장 실패: " + ex.Message); } }
-            if (_delayPending) { _delayPending = false; _delayTimer?.Stop(); One(_delayLen, null); }
+            if (_delayPending) One(FinishTail(), null);
             var (n, name) = Events != null ? Events.TakePending() : (0, null); if (n > 0) One(n, name);
         }
-        int _delayLen; System.Windows.Forms.Timer _delayTimer;
+        int _delayBefore, _delayAfter;
+        System.Windows.Forms.Timer _delayTimer;
+        readonly System.Diagnostics.Stopwatch _delayClock = new System.Diagnostics.Stopwatch();
+        public int TailRemaining => _delayPending ? Math.Max(0, _delayAfter - (int)_delayClock.Elapsed.TotalSeconds) : 0;
 
-        /// <summary>단축키 저장: '저장 지연'을 켜 두면 누른 뒤 그만큼 더 담고 저장</summary>
-        void SaveHotkey(int seconds)
+        internal static int ManualLength(int before, int after, double elapsed)
+            => before + Math.Min(after, (int)Math.Ceiling(Math.Max(0, elapsed)));
+
+        int FinishTail()
         {
-            int d = Math.Max(0, Settings.SaveDelaySec);
-            if (d == 0 || Engine.Buffer.TotalBytes == 0) { SaveReplay(seconds); return; }
-            if (_delayPending) return;   // 이미 기다리는 중
+            _delayPending = false;
+            _delayClock.Stop();
+            _delayTimer.Stop();
+            _delayTimer.Dispose();
+            _delayTimer = null;
+            return ManualLength(_delayBefore, _delayAfter, _delayClock.Elapsed.TotalSeconds);
+        }
+
+        void FlushManual()
+        {
+            if (_delayPending) SaveReplay(FinishTail());
+        }
+
+        public void SaveManual(int seconds = 0)
+        {
+            if (_exiting) return;
+            if (_delayPending) { FlushManual(); return; }
+            int after = Settings.ManualTail;
+            if (after == 0 || !Engine.Running || Engine.Buffer.TotalBytes == 0)
+            {
+                SaveReplay(seconds);
+                return;
+            }
+            _delayBefore = Math.Min(Math.Max(1, Settings.ReplaySeconds), seconds > 0 ? seconds : Settings.ReplaySeconds);
+            _delayAfter = after;
             _delayPending = true;
-            int len = (seconds > 0 ? seconds : Settings.ReplaySeconds) + d;
-            if (Settings.Overlay) ShowOverlay($"{d}초 뒤 저장", "지금 장면 뒤로 조금 더 담습니다");
-            var tm = new System.Windows.Forms.Timer { Interval = d * 1000 };
-            tm.Tick += (s, e) => { tm.Stop(); tm.Dispose(); _delayPending = false; if (!_exiting) SaveReplay(len); };
-            _delayLen = len; _delayTimer = tm;
-            tm.Start();
+            _delayClock.Restart();
+            var timer = _delayTimer = new System.Windows.Forms.Timer { Interval = 100 };
+            timer.Tick += (s, e) =>
+            {
+                if (_delayTimer != timer || _exiting) return;
+                if (!Engine.Running || TailRemaining == 0) FlushManual();
+            };
+            timer.Start();
+            if (Settings.Overlay) ShowOverlay($"{after}초 뒤 저장", "다시 누르면 지금까지 저장합니다");
         }
 
         /// <summary>저장한 뒤: 저장 공간 기록 · 여유 공간 경고 · 정리 · 실험실(슬로 모션 · 클립보드)</summary>
@@ -816,7 +847,7 @@ namespace ReplayLite
             if (!_idlePaused)
             {
                 // 녹화 중 · 게임을 녹화 중 · 오버레이가 열린 동안은 멈추지 않음
-                if (idle > Math.Max(1, Settings.LabIdleMin) * 60000L && Engine.Running && !Rec.Active && !Engine.TargetIsGame && !PanelOpen)
+                if (!_delayPending && idle > Math.Max(1, Settings.LabIdleMin) * 60000L && Engine.Running && !Rec.Active && !Engine.TargetIsGame && !PanelOpen)
                 {
                     Engine.Stop();
                     _idlePaused = true;
@@ -881,7 +912,7 @@ namespace ReplayLite
         {
             if (!Rec.Active) return new SaveResult { Ok = false, Message = "녹화 중이 아닙니다" };
             _recEnd = DateTime.UtcNow; var task = Rec.StopAsync(Settings);
-            if (_recStartedBuffer) { _recStartedBuffer = false; if (Engine.Running) Engine.Stop(); }
+            if (_recStartedBuffer) { _recStartedBuffer = false; FlushManual(); if (Engine.Running) Engine.Stop(); }
             var r = await task;
             Settings.Save();
             if (_exiting) return r;

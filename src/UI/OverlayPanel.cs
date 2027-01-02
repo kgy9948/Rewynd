@@ -251,9 +251,9 @@ namespace ReplayLite.UI
             var s = _app.Settings;
             var c = Card("저장");
             var save = new TButton($"리플레이 저장 · {s.ReplaySeconds}초", BtnKind.Primary, "");
-            save.Click += (o, e) => CloseOverlay(true, () => _app.SaveReplay());
+            save.Click += (o, e) => CloseOverlay(true, () => _app.SaveManual());
             var shortB = new TButton($"최근 {s.ShortSeconds}초만", BtnKind.Normal, "");
-            shortB.Click += (o, e) => CloseOverlay(true, () => _app.SaveReplay(_app.Settings.ShortSeconds));
+            shortB.Click += (o, e) => CloseOverlay(true, () => _app.SaveManual(_app.Settings.ShortSeconds));
             _toggle = new TButton(_app.Engine.Running ? "버퍼 일시정지" : "버퍼 시작", BtnKind.Normal, "");
             _toggle.Click += (o, e) => { _app.ToggleBuffer(); Refresh_(); };
             Span(c, L.Row(save, shortB, _toggle));

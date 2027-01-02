@@ -363,8 +363,8 @@ namespace ReplayLite.UI
             int kbps = Encoders.EffectiveBitrate(_s, ow, oh, enc.Codec);
             int audio = (_s.DesktopAudio || _s.Microphone) ? _s.AudioBitrateKbps * (_s.MultiTrack && _s.DesktopAudio && _s.Microphone ? 3 : 1) : 0;
             string rate = _s.Rate == RateMode.Quality ? "고정 품질(장면에 따라 다름)" : $"{kbps / 1000.0:0.#} Mbps";
-            double mb = (kbps + audio) * (double)_s.ReplaySeconds / 8 / 1024;
-            _estimate.Text = $"{ow}×{oh} · {_s.FpsLabel}fps · {Encoders.CodecName(enc.Codec)} {enc.Short} · {rate} · 예상 메모리 약 {Math.Min(mb, _s.MaxMemoryMB):0} MB ({_s.ReplaySeconds}초)" + (_dirty ? "   ● 적용하지 않은 변경 있음" : "");
+            double mb = (kbps + audio) * (double)_s.ReplayWindow / 8 / 1024;
+            _estimate.Text = $"{ow}×{oh} · {_s.FpsLabel}fps · {Encoders.CodecName(enc.Codec)} {enc.Short} · {rate} · 예상 메모리 약 {Math.Min(mb, _s.MaxMemoryMB):0} MB ({_s.ReplayWindow}초)" + (_dirty ? "   ● 적용하지 않은 변경 있음" : "");
         }
 
         void OnStatus()
@@ -565,9 +565,9 @@ namespace ReplayLite.UI
             var numSave = SecBox(_app.Settings.BtnSaveSeconds, v => { _app.Settings.BtnSaveSeconds = v; _s.BtnSaveSeconds = v; });
             var numShort = SecBox(_app.Settings.BtnShortSeconds, v => { _app.Settings.BtnShortSeconds = v; _s.BtnShortSeconds = v; });
             var btnSave = new TButton("리플레이 저장", BtnKind.Primary, "\uE74E");
-            btnSave.Click += (s, e) => _app.SaveReplay((int)numSave.Value);
+            btnSave.Click += (s, e) => _app.SaveManual((int)numSave.Value);
             var btnShort = new TButton("짧게 저장", BtnKind.Normal, "\uE916");
-            btnShort.Click += (s, e) => _app.SaveReplay((int)numShort.Value);
+            btnShort.Click += (s, e) => _app.SaveManual((int)numShort.Value);
             _homeToggle = new TButton(_app.Engine.Running ? "버퍼 일시정지" : "버퍼 시작", BtnKind.Normal, _app.Engine.Running ? "\uE769" : "\uE768");
             _homeToggle.Click += (s, e) => { _app.ToggleBuffer(); UpdateHome(); };
             var btnFolder = new TButton("저장 폴더", BtnKind.Normal, "\uE838");
@@ -577,6 +577,7 @@ namespace ReplayLite.UI
             var saveRow = L.Row(btnSave, numSave, Unit("초"), new Label { Width = T.Dpi(18), BackColor = Color.Transparent }, btnShort, numShort, Unit("초"));
             saveRow.Margin = new Padding(0, T.Dpi(12), 0, 0);
             Span(c, saveRow);
+            TailRow(c);
             var btnLayout = new TButton("레이아웃 편집", BtnKind.Normal, "\uE8A9");
             btnLayout.Click += (s, e) => EditLayout();
             var actions = L.Row(_homeToggle, btnFolder, btnClips, btnLayout);
@@ -660,6 +661,7 @@ namespace ReplayLite.UI
             lenSl.Value = Math.Max(5, Math.Min(300, _s.ReplaySeconds));
             lenSl.ValueChanged += (s, e) => { _s.ReplaySeconds = lenSl.Value; MarkDirty(); };
             Row(q, "리플레이 길이", L.Stack(lenSl, lenQuick));
+
             // 녹화 방식: OBS 처럼 버퍼 유지 / NVIDIA·ReLive 처럼 저장 후 새로 시작
             var segMode = new TSegment("버퍼 유지 (OBS)", "저장 후 새로 시작 (NVIDIA·ReLive)");
             segMode.SelectedIndex = _s.CutAfterSave ? 1 : 0;
@@ -712,9 +714,9 @@ namespace ReplayLite.UI
                 : e.StatusText;
             if (_homeDetail.Text != detail) _homeDetail.Text = detail;
             double buf = e.Buffer.BufferedSeconds;
-            _homeBar.Value = st == EngineState.Buffering ? buf / Math.Max(1, _app.Settings.ReplaySeconds) : 0;
+            _homeBar.Value = st == EngineState.Buffering ? buf / Math.Max(1, _app.Settings.ReplayWindow) : 0;
             _homeBar.BarColor = T.Cur.Rec;
-            _homeBufText.Text = $"버퍼 {buf:0}/{_app.Settings.ReplaySeconds}초 · 메모리 {e.Buffer.TotalBytes / 1048576.0:0} MB";
+            _homeBufText.Text = _app.TailRemaining > 0 ? I18n.T($"{_app.TailRemaining}초 뒤 저장") + " · " + I18n.T("다시 누르면 지금까지 저장합니다") : $"버퍼 {buf:0}/{_app.Settings.ReplayWindow}초 · 메모리 {e.Buffer.TotalBytes / 1048576.0:0} MB";
             _homeToggle.Text = e.Running ? "버퍼 일시정지" : "버퍼 시작";
             _homeToggle.Icon = e.Running ? "" : "";
             _homeToggle.Fit();

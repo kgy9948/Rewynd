@@ -1,5 +1,15 @@
 # Rewynd 변경 내역 (옛 이름 ReNow · ReplayLite)
 
+## 1.14.0
+- 리플레이 저장과 짧게 저장 버튼을 누른 뒤에도 기본 30초 동안 더 담습니다. 홈과 저장 · 단축키에서 0~60초로 조절하세요. 0초는 바로 저장입니다.
+- 단축키, 트레이, 오버레이에서도 같습니다. 기다리는 중 다시 누르면 그때까지 저장합니다. 기존 지연이 0초였으면 처음 한 번 30초로 바뀝니다. 기존 양수 설정은 유지됩니다.
+- 자동 클립과 외부 명령은 기존 동작을 유지합니다. 메모리 제한이나 녹화 중단에 따라 실제 길이는 짧을 수 있습니다.
+
+---
+
+- Replay and short-save buttons, hotkeys, tray and overlay keep the next 30 seconds by default. Set 0–60 seconds on Home or Save & Hotkeys. Press again to save immediately.
+- A previous zero delay migrates once to 30 seconds. Positive delays are retained. Automated clips and external commands are unchanged.
+
 ## 1.13.1 (2027-01-02) — 더 안전하게 · Safer
 - **업데이트는 확인된 파일만 설치합니다.** 받은 파일의 SHA-256 이 릴리스에 적힌 값과 같고, Rewynd 의 릴리스에서 받은 것일 때만 설치합니다. 설치하기 바로 앞에 한 번 더 확인합니다. 앱 안에서 받는 FFmpeg 도 올린 곳의 값과 같을 때만 씁니다.
 - **윈도우가 있는 드라이브를 채우지 않습니다.** 녹화하는 동안의 조각, 이야기로 묶기, .ts 클립을 열 때의 사본 같은 큰 임시 파일을 이제 클립을 저장하는 드라이브에 둡니다. 시작하기 전에 빈 공간을 보고, 모자라면 얼마가 필요한지 알려 줍니다. 오래된 임시 파일과 미리 보기 그림은 스스로 치웁니다.

@@ -751,6 +751,12 @@ namespace ReplayLite.UI
         static readonly string[] ExtValues = { "mp4", "mkv", "mov", "ts" };
         Label _namePreview;
 
+        void TailRow(TCard c)
+        {
+            Row(c, "누른 뒤 더 담기", L.Row(Number(0, 60, _s.ManualTail, v => _s.SaveDelaySec = v, 110),
+                Unit("초 (0~60 · 0 = 바로 저장 · 변경 후 적용)")));
+        }
+
         void BuildSave(FlowLayoutPanel f)
         {
             PageHeader(f, "저장 · 단축키", "버퍼 길이와 단축키, 파일 이름 규칙을 정합니다.");
@@ -761,7 +767,7 @@ namespace ReplayLite.UI
                     "버퍼 유지 (OBS 리플레이 버퍼 방식)", "저장 후 새로 시작 (NVIDIA 인스턴트 리플레이 · AMD ReLive 방식)"),
                 Unit("버퍼 유지: 저장해도 버퍼가 그대로라 연달아 저장하면 같은 장면이 겹칠 수 있습니다.\n저장 후 새로 시작: 저장한 구간은 잘라 내고 그 뒤부터 다시 모읍니다. 이어지는 장면이 빠지지 않게 앞 2초쯤은 겹칠 수 있습니다.")));
             Row(c, "짧게 저장", L.Row(Number(5, 600, _s.ShortSeconds, v => _s.ShortSeconds = v, 110, 5), Unit("초 (짧게 저장 단축키 · Medal의 '클립 길이')")));
-            Row(c, "저장 지연", L.Row(Number(0, 30, _s.SaveDelaySec, v => _s.SaveDelaySec = v, 110), Unit("초 (단축키를 누른 뒤 이만큼 더 담고 저장 · 0 = 바로 저장)")));
+            TailRow(c);
             if (_s.Level != UiLevel.Expert)
                 Row(c, "최대 메모리", L.Row(Number(128, 32768, _s.MaxMemoryMB, v => _s.MaxMemoryMB = v, 110, 128), Unit("MB (넘으면 오래된 부분부터 버림)")));
 

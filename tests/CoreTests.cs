@@ -53,6 +53,22 @@ namespace ReplayLite.Tests
 
         // ── 1.8.0 이 저장한 설정을 읽었을 때 ──
         static AppSettings Load(string json) { using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AppSettings)new DataContractJsonSerializer(typeof(AppSettings)).ReadObject(ms); }
+        static void T_ManualTail()
+        {
+            var s = new AppSettings();
+            Eq(30, s.ManualTail);
+            Eq(60, s.ReplayWindow);
+            Eq(30, Load("{\"SaveDelaySec\":0}").ManualTail);
+            Eq(9, Load("{\"SaveDelaySec\":9}").ManualTail);
+            Eq(60, Load("{\"SaveDelaySec\":120}").ManualTail);
+            Eq(0, Load("{\"ManualTailConfigured\":true,\"SaveDelaySec\":0}").ManualTail);
+            s.SaveDelaySec = 0;
+            Eq(0, s.Clone().ManualTail);
+            Eq(60, TrayApp.ManualLength(30,30,30.1));
+            Eq(75, TrayApp.ManualLength(15,60,60));
+            Eq(34, TrayApp.ManualLength(30,30,3.2));
+        }
+
         static void T_OldSettings()
         {
             var s = Load("{\"AutoClip\":true,\"AutoClipLol\":true,\"AutoClipCs2\":false,\"LolEvents\":\"ChampionKill,Death\",\"RlEvents\":\"Goal\",\"F1Events\":\"RaceWin\",\"F1Port\":20888,\"GsiPort\":48299}");

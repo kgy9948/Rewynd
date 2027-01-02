@@ -27,7 +27,25 @@ namespace ReplayLite
             try
             {
                 using (var s = typeof(Brand).Assembly.GetManifestResourceStream("app.ico"))
-                    if (s != null) using (var ico = new System.Drawing.Icon(s, new System.Drawing.Size(Math.Max(64, px), Math.Max(64, px)))) return ico.ToBitmap();
+                using (var reader = new System.IO.BinaryReader(s))
+                {
+                    // The embedded ICO uses PNG entries. Decode the largest directly
+                    // so GDI+ never interprets compressed bytes as bitmap rows.
+                    reader.ReadUInt32();
+                    int count = reader.ReadUInt16(), best = 0, length = 0, offset = 0;
+                    for (int i = 0; i < count; i++)
+                    {
+                        int size = reader.ReadByte();
+                        if (size == 0) size = 256;
+                        reader.ReadBytes(7);
+                        int n = reader.ReadInt32(), pos = reader.ReadInt32();
+                        if (size > best) { best = size; length = n; offset = pos; }
+                    }
+                    s.Position = offset;
+                    using (var png = new System.IO.MemoryStream(reader.ReadBytes(length)))
+                    using (var img = System.Drawing.Image.FromStream(png))
+                        return new System.Drawing.Bitmap(img, px, px);
+                }
             }
             catch { }
             try { return System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath).ToBitmap(); } catch { return new System.Drawing.Bitmap(px, px); }

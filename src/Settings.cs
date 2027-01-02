@@ -232,8 +232,11 @@ namespace ReplayLite
         [DataMember] public int HotkeyShotKeys;
         /// <summary>스크린샷 형식: png · jpg</summary>
         [DataMember] public string ShotFormat;
-        /// <summary>단축키로 저장할 때 누른 뒤 이만큼 더 담고 저장 (초, 0 = 바로)</summary>
+        /// <summary>버튼이나 단축키를 누른 뒤 이만큼 더 담고 저장 (초, 0 = 바로)</summary>
         [DataMember] public int SaveDelaySec;
+        [DataMember] public bool ManualTailConfigured;
+        public int ManualTail => Math.Max(0, Math.Min(60, SaveDelaySec));
+        public int ReplayWindow => Math.Max(5, ReplaySeconds) + ManualTail;
         /// <summary>저장 공간 관리: 클립 폴더가 이 크기(GB)를 넘으면 오래된 클립부터 휴지통으로 (0 = 끔)</summary>
         [DataMember] public int StorageMaxGB;
         /// <summary>이 날짜(일)보다 오래된 클립은 휴지통으로 (0 = 끔)</summary>
@@ -294,7 +297,7 @@ namespace ReplayLite
 
         public const int DefaultHold = (int)(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt | System.Windows.Forms.Keys.F5), DefaultPeek = (int)(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt | System.Windows.Forms.Keys.F6);
 
-        public AppSettings() { SetDefaults(); OverlayPos = 2; NewEvents(); }
+        public AppSettings() { SetDefaults(); ManualTailConfigured = true; OverlayPos = 2; NewEvents(); }
 
         [OnDeserializing]
         void OnDeserializing(StreamingContext c) { SetDefaults(); }
@@ -315,7 +318,10 @@ namespace ReplayLite
         }
 
         [OnDeserialized]
-        void OnDeserialized(StreamingContext c) { MigrateEvents(); ResMode = ResourceLimits.Migrate(ResMode); FfPriLevel = -1; FfGpuLevel = -1; if (StartupView != "window" && StartupView != "quiet") StartupView = "notify";
+        void OnDeserialized(StreamingContext c) { if (!ManualTailConfigured && SaveDelaySec == 0) SaveDelaySec = 30;
+            ManualTailConfigured = true;
+            SaveDelaySec = ManualTail;
+            MigrateEvents(); ResMode = ResourceLimits.Migrate(ResMode); FfPriLevel = -1; FfGpuLevel = -1; if (StartupView != "window" && StartupView != "quiet") StartupView = "notify";
             if (OverlayPos < 0 || OverlayPos > 8) OverlayPos = OverlayCorner == 0 ? 0 : OverlayCorner == 2 ? 6 : OverlayCorner == 3 ? 8 : 2;
             if (OverlayStyle < 0 || OverlayStyle > 2) OverlayStyle = 0;
             if (PanelBackdrop < 0 || PanelBackdrop > 3) PanelBackdrop = 0; }
@@ -454,7 +460,7 @@ namespace ReplayLite
 
             HotkeyShotKeys = (int)(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt | System.Windows.Forms.Keys.F7);
             ShotFormat = "png";
-            SaveDelaySec = 0;
+            SaveDelaySec = 30;
             StorageMaxGB = 0;
             StorageMaxDays = 0;
             StorageKeepRecordings = true;
@@ -491,7 +497,7 @@ namespace ReplayLite
             "EditWith EditApp ReplaySeconds ReplayMode BtnSaveSeconds BtnShortSeconds SaveDirectory FilePrefix FileSuffix FileNamePattern Extension SubfolderPerTarget SaveCounter StartWithWindows StartupMode StartupView AutoStartBuffer NotifyOnSave SoundOnSave " +
             "DesktopVolume MicVolume DesktopMuted MicMuted AppVolumes Level UserPresets ShortSeconds LolEvents AutoClipLol AutoClipCs2 AutoClipDota GsiPort AutoClipRl RlEvents RlPort AutoClipF1 F1Events F1Port RecMarks Cs2Events DotaEvents ClipBeforeSec ClipAfterSec ClipCooldownSec " +
             "Overlay OverlayCorner OverlaySeconds RecIndicator OverlayPos OverlayStyle Panel PanelBackdrop PanelItems PanelSettings ApiEnabled ApiPort ApiKey DiscordWebhook ShareTargetMB ShareDeleteAfter Theme FontFamily FontSizePercent Language ThemeFollowSystem UiScalePercent SetupPending GitHubRepo " +
-            "NoAutoUpdateCheck NoRelaunch NoBootAnim LastUpdateCheckTicks ShotFormat SaveDelaySec StorageMaxGB StorageMaxDays StorageKeepRecordings LowDiskGB PttMode PttKeys PttTailMs PeekSeconds PeekPos PeekSize NoEventLine SavedLayouts ProbeKey").Split(' '));
+            "NoAutoUpdateCheck NoRelaunch NoBootAnim LastUpdateCheckTicks ShotFormat SaveDelaySec ManualTailConfigured StorageMaxGB StorageMaxDays StorageKeepRecordings LowDiskGB PttMode PttKeys PttTailMs PeekSeconds PeekPos PeekSize NoEventLine SavedLayouts ProbeKey").Split(' '));
 
         /// <summary>녹화에 영향을 주는 칸만 모은 글자 (같으면 녹화를 그대로 이어 간다)</summary>
         public string CaptureKey()
